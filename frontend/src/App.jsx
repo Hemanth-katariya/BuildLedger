@@ -1,0 +1,60 @@
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { ProjectProvider } from './context/ProjectContext'
+import Sidebar from './components/layout/Sidebar'
+import { Spinner } from './components/ui'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import ProjectsPage from './pages/ProjectsPage'
+import DashboardPage from './pages/DashboardPage'
+import ExpensesPage from './pages/ExpensesPage'
+import DocumentsPage from './pages/DocumentsPage'
+import VendorsPage from './pages/VendorsPage'
+import AnalyticsPage from './pages/AnalyticsPage'
+import SettingsPage from './pages/SettingsPage'
+
+function RequireAuth({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh' }}><Spinner size={32} /></div>
+  if (!user) return <Navigate to="/login" replace />
+  return children
+}
+
+function ProjectLayout() {
+  const { projectId } = useParams()
+  return (
+    <div style={{ display:'flex', minHeight:'100vh' }}>
+      <Sidebar projectId={projectId} />
+      <main style={{ flex:1, overflow:'auto', minWidth:0 }}><Outlet /></main>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <ProjectProvider>
+          <Toaster position="top-right" toastOptions={{ style:{ fontFamily:'var(--font)', fontSize:'14px', borderRadius:'8px' }, duration:3500 }} />
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/" element={<RequireAuth><Navigate to="/projects" replace /></RequireAuth>} />
+            <Route path="/projects" element={<RequireAuth><ProjectsPage /></RequireAuth>} />
+            <Route path="/projects/:projectId" element={<RequireAuth><ProjectLayout /></RequireAuth>}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard"  element={<DashboardPage />} />
+              <Route path="expenses"   element={<ExpensesPage />} />
+              <Route path="documents"  element={<DocumentsPage />} />
+              <Route path="vendors"    element={<VendorsPage />} />
+              <Route path="analytics"  element={<AnalyticsPage />} />
+              <Route path="settings"   element={<SettingsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ProjectProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
