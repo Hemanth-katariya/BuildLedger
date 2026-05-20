@@ -68,7 +68,7 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
 }))
 
 // ── POST /api/v1/expenses ─────────────────────────────────────────────────────
-router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catchAsync(async (req, res) => {
+router.post('/', protect, uploadReceipt.single('receipt'), projectMember(), catchAsync(async (req, res) =>  {
   // Validate body fields (projectId already used by middleware — skip it in schema)
   const { personName, amount, category, date, notes, paymentMode, tags } = req.body
 

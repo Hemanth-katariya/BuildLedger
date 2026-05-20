@@ -35,7 +35,7 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
 }))
 
 // POST /api/v1/documents
-router.post('/', protect, projectMember(), uploadDocument.single('file'), catchAsync(async (req, res) => {
+router.post('/', protect, projectMember(), uploadDocument.single('file'), catchAsync(async (req, res) =>  {
   if (!req.file) throw new AppError('File is required', 400)
 
   const { title, description, category, tags } = req.body
