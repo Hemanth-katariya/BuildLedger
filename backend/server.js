@@ -31,14 +31,17 @@ if (process.env.NODE_ENV !== 'production') {
 }
 app.use(cors({
   origin: (origin, cb) => {
-    // Allow non-browser tools (Postman, curl) in development
-    if (!origin && process.env.NODE_ENV !== 'production') return cb(null, true)
-    if (allowedOrigins.includes(origin)) return cb(null, true)
-    cb(new Error(`CORS: origin ${origin} not allowed`))
+    // 1. Allow requests with no origin (direct browser visits, Postman, server-to-server)
+    if (!origin) return cb(null, true);
+    
+    // 2. Allow requests from your Vercel frontend
+    if (allowedOrigins.includes(origin)) return cb(null, true);
+    
+    // 3. Block everything else
+    cb(new Error(`CORS: origin ${origin} not allowed`));
   },
   credentials: true,
-}))
-
+}));
 // ── Body parsing ──────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }))
 
