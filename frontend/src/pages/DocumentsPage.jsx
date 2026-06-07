@@ -5,6 +5,7 @@ import { formatDate, DOC_CATEGORIES } from '../utils/helpers'
 import { Plus, ExternalLink, Trash2, Search } from 'lucide-react'
 import { documentsApi } from '../utils/api'
 import toast from 'react-hot-toast'
+import { trackEvent } from '../utils/analytics'
 
 const CAT_ICONS = { 'Floor Plan':'📐', Estimate:'📊', Contract:'📄', Receipt:'🧾', Permit:'📋', Photo:'📷', Suggestion:'💡', Other:'📁' }
 
@@ -27,11 +28,16 @@ export default function DocumentsPage() {
       if (catFilter) params.category = catFilter
       const res = await documentsApi.list(params)
       setDocs(res.data.documents)
-    } catch { toast.error('Failed to load documents') }
-    finally { setLoading(false) }
+    } catch { 
+      toast.error('Failed to load documents') 
+    } finally { 
+      setLoading(false) 
+    }
   }
 
-  useEffect(() => { fetchDocs() }, [projectId, catFilter])
+  useEffect(() => { 
+    fetchDocs() 
+  }, [projectId, catFilter])
 
   const handleUpload = async (e) => {
     e.preventDefault()
@@ -45,14 +51,24 @@ export default function DocumentsPage() {
       fd.append('category', form.category)
       fd.append('tags', JSON.stringify(form.tags.split(',').map(t => t.trim()).filter(Boolean)))
       fd.append('file', file)
+      
       await documentsApi.upload(fd)
       toast.success('Document uploaded!')
+      
+      /* Log custom analytics tracking event upon successful document upload */
+      trackEvent('upload_document', { 
+        category: form.category 
+      })
+
       setShowUpload(false)
       setForm({ title: '', description: '', category: 'Floor Plan', tags: '' })
       setFile(null)
       fetchDocs()
-    } catch (err) { toast.error(err.response?.data?.message || 'Upload failed') }
-    finally { setSaving(false) }
+    } catch (err) { 
+      toast.error(err.response?.data?.message || 'Upload failed') 
+    } finally { 
+      setSaving(false) 
+    }
   }
 
   const handleDelete = async (id) => {
@@ -61,9 +77,16 @@ export default function DocumentsPage() {
     try {
       await documentsApi.delete(id)
       toast.success('Deleted')
+      
+      /* Log custom analytics tracking event upon successful document deletion */
+      trackEvent('delete_document')
+
       setDocs(d => d.filter(x => x._id !== id))
-    } catch { toast.error('Failed to delete') }
-    finally { setDeleting(null) }
+    } catch { 
+      toast.error('Failed to delete') 
+    } finally { 
+      setDeleting(null) 
+    }
   }
 
   const filtered = docs.filter(d =>
@@ -86,7 +109,6 @@ export default function DocumentsPage() {
         <Btn icon={<Plus size={14} />} size="sm" onClick={() => setShowUpload(true)}>Upload document</Btn>
       </div>
 
-      {/* Filters */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: 300 }}>
           <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />

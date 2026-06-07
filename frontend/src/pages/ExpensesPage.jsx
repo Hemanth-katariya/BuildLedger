@@ -6,6 +6,7 @@ import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES,
 import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X } from 'lucide-react'
 import { expensesApi } from '../utils/api'
 import toast from 'react-hot-toast'
+import { trackEvent } from '../utils/analytics'                              
 
 const EMPTY_FORM = { personName: '', amount: '', category: 'Labor', date: '', notes: '', paymentMode: 'Cash', tags: '' }
 
@@ -82,6 +83,13 @@ export default function ExpensesPage() {
       } else {
         await expensesApi.create(fd)
         toast.success('Expense added')
+        
+       
+        trackEvent('add_expense', {
+          category: form.category,
+          payment_mode: form.paymentMode,
+          value: parseFloat(form.amount),
+        })
       }
       setShowForm(false)
       fetchExpenses(editing ? page : 1)
@@ -95,6 +103,10 @@ export default function ExpensesPage() {
     try {
       await expensesApi.delete(id)
       toast.success('Deleted')
+      
+     
+      trackEvent('delete_expense')
+      
       fetchExpenses(page)
     } catch { toast.error('Failed to delete') }
     finally { setDeleting(null) }
