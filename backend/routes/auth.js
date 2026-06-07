@@ -1,9 +1,12 @@
+// backend/routes/auth.js
 const router = require('express').Router()
-const jwt = require('jsonwebtoken')
-const User = require('../models/User')
-const { protect } = require('../middleware/auth')
+const jwt    = require('jsonwebtoken')
+const crypto = require('crypto')                                       
+const User   = require('../models/User')
+const { protect }  = require('../middleware/auth')
 const { catchAsync, AppError } = require('../middleware/errorHandler')
 const { validate, registerSchema, loginSchema, changePasswordSchema } = require('../validators')
+const { sendPasswordResetEmail } = require('../utils/mailer')         
 
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' })
@@ -13,8 +16,7 @@ router.post('/register', validate(registerSchema), catchAsync(async (req, res) =
   const { name, email, password } = req.body
   const existing = await User.findOne({ email })
   if (existing) throw new AppError('Email already registered', 400)
-
-  const user = await User.create({ name, email, password })
+  const user  = await User.create({ name, email, password })
   const token = signToken(user._id)
   res.status(201).json({ status: 'success', token, user })
 }))
@@ -24,7 +26,6 @@ router.post('/login', validate(loginSchema), catchAsync(async (req, res) => {
   const { email, password } = req.body
   const user = await User.findOne({ email })
   if (!user || !(await user.comparePassword(password))) {
-    // Same message for both cases — don't reveal which field was wrong
     throw new AppError('Invalid email or password', 401)
   }
   const token = signToken(user._id)
@@ -60,6 +61,60 @@ router.patch('/change-password', protect, validate(changePasswordSchema), catchA
   user.password = newPassword
   await user.save()
   res.json({ status: 'success', message: 'Password changed successfully' })
+}))
+
+// Sends a reset email. Always returns 200 — never reveals if email exists.
+router.post('/forgot-password', catchAsync(async (req, res) => {
+  const { email } = req.body
+  if (!email) throw new AppError('Email is required', 400)
+
+  const user = await User.findOne({ email: email.toLowerCase() })
+  if (!user) {
+    // Return success even if user not found — security: don't reveal registered emails
+    return res.json({ status: 'success', message: 'If that email is registered, a reset link was sent.' })
+  }
+
+  // Generate a random token, hash it before saving (we store the hash, send the plain token)
+  const plainToken = crypto.randomBytes(32).toString('hex')
+  const hashedToken = crypto.createHash('sha256').update(plainToken).digest('hex')
+
+  user.resetToken       = hashedToken
+  user.resetTokenExpiry = Date.now() + 60 * 60 * 1000  // 1 hour from now
+  await user.save({ validateBeforeSave: false })
+
+  const resetUrl = `${process.env.CLIENT_URL}/reset-password/${plainToken}`
+  await sendPasswordResetEmail(user.email, resetUrl)
+
+  res.json({ status: 'success', message: 'If that email is registered, a reset link was sent.' })
+}))
+
+// Validates the token and sets the new password.
+router.post('/reset-password/:token', catchAsync(async (req, res) => {
+  const { password } = req.body
+  if (!password || password.length < 6) {
+    throw new AppError('Password must be at least 6 characters', 400)
+  }
+
+  // Hash the incoming token to compare with what's stored
+  const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex')
+
+  // Find user with matching hash AND token not yet expired
+  const user = await User.findOne({
+    resetToken:       hashedToken,
+    resetTokenExpiry: { $gt: Date.now() },
+  }).select('+resetToken +resetTokenExpiry')
+
+  if (!user) throw new AppError('Reset link is invalid or has expired', 400)
+
+  // Set new password, clear the reset fields
+  user.password         = password
+  user.resetToken       = undefined
+  user.resetTokenExpiry = undefined
+  await user.save()
+
+  // Log them in immediately
+  const token = signToken(user._id)
+  res.json({ status: 'success', token, message: 'Password reset successfully' })
 }))
 
 module.exports = router
