@@ -19,9 +19,15 @@ const documentSchema = new mongoose.Schema({
     resourceType: { type: String, enum: ['image', 'raw', 'video'], default: 'raw' },
   },
   tags: [{ type: String, trim: true }],
+  isDeleted: { type: Boolean, default: false },
+  deletedAt: { type: Date, default: null }
 }, { timestamps: true })
 
 documentSchema.index({ project: 1, category: 1 })
 documentSchema.index({ project: 1, createdAt: -1 })
+documentSchema.pre(/^find/, function(next) {
+  this.where({ isDeleted: false });
+  next();
+});
 
 module.exports = mongoose.model('Document', documentSchema)

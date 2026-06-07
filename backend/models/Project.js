@@ -16,9 +16,15 @@ const projectSchema = new mongoose.Schema({
   inviteCode: { type: String, unique: true, default: () => nanoid(8).toUpperCase() },
   members: [memberSchema],
   isArchived: { type: Boolean, default: false },
+  isDeleted: { type: Boolean, default: false },
+  deletedAt: { type: Date, default: null }
 }, { timestamps: true })
 
 projectSchema.index({ 'members.user': 1 })
 projectSchema.index({ inviteCode: 1 })
+projectSchema.pre(/^find/, function(next) {
+  this.where({ isDeleted: false });
+  next();
+});
 
 module.exports = mongoose.model('Project', projectSchema)
