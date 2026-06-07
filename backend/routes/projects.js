@@ -112,8 +112,21 @@ router.delete('/:projectId/members/:userId', protect, projectMember(['owner', 'a
 }))
 
 // PATCH /api/v1/projects/:projectId/archive
+
 router.patch('/:projectId/archive', protect, projectMember(['owner']), catchAsync(async (req, res) => {
-  await Project.findByIdAndUpdate(req.params.projectId, { isArchived: true })
+  await Project.findByIdAndUpdate(req.params.projectId, {
+    isArchived: true,
+    deletedAt: new Date(),                                            
+  })
+  const AuditLog = require('../models/AuditLog')                     
+  await AuditLog.create({                                             
+    user:       req.user._id,
+    userEmail:  req.user.email,
+    action:     'project.archive',
+    resource:   'project',
+    resourceId: req.params.projectId,
+    ip:         req.ip,
+  })
   res.json({ status: 'success', message: 'Project archived' })
 }))
 
