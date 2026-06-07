@@ -1,116 +1,111 @@
+// backend/server.js
 require('dotenv').config()
 
-// ── 1. Validate env before anything else ─────────────────────────────────────
 const validateEnv = require('./utils/validateEnv')
 validateEnv()
 
-const express = require('express')
-const cors = require('cors')
-const helmet = require('helmet')
-const rateLimit = require('express-rate-limit')
-const mongoose = require('mongoose')
-const pinoHttp = require('pino-http')
-const logger = require('./utils/logger')
+const express    = require('express')
+const cors       = require('cors')
+const helmet     = require('helmet')
+const rateLimit  = require('express-rate-limit')
+const mongoose   = require('mongoose')
+const pinoHttp   = require('pino-http')
+const logger     = require('./utils/logger')
 const { globalErrorHandler, AppError } = require('./middleware/errorHandler')
 
-const authRoutes = require('./routes/auth')
-const projectRoutes = require('./routes/projects')
-const expenseRoutes = require('./routes/expenses')
+const authRoutes     = require('./routes/auth')
+const projectRoutes  = require('./routes/projects')
+const expenseRoutes  = require('./routes/expenses')
 const documentRoutes = require('./routes/documents')
-const vendorRoutes = require('./routes/vendors')
+const vendorRoutes   = require('./routes/vendors')
+const adminRoutes    = require('./routes/admin')                        // ✅ NEW
 
 const app = express()
 
 // ── Security headers ──────────────────────────────────────────────────────────
-app.use(helmet())
+// ✅ Updated CSP to allow Google Analytics scripts
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      'script-src':  ["'self'", 'https://www.googletagmanager.com', 'https://www.google-analytics.com'],
+      'img-src':     ["'self'", 'data:', 'https://www.google-analytics.com'],
+      'connect-src': ["'self'", 'https://www.google-analytics.com', 'https://region1.google-analytics.com'],
+    },
+  },
+}))
 
-// ── CORS — localhost only in development ──────────────────────────────────────
+// ── CORS ──────────────────────────────────────────────────────────────────────
 const allowedOrigins = [process.env.CLIENT_URL]
 if (process.env.NODE_ENV !== 'production') {
   allowedOrigins.push('http://localhost:5173')
 }
 app.use(cors({
   origin: (origin, cb) => {
-    // 1. Allow requests with no origin (direct browser visits, Postman, server-to-server)
-    if (!origin) return cb(null, true);
-    
-    // 2. Allow requests from your Vercel frontend
-    if (allowedOrigins.includes(origin)) return cb(null, true);
-    
-    // 3. Block everything else
-    cb(new Error(`CORS: origin ${origin} not allowed`));
+    if (!origin && process.env.NODE_ENV !== 'production') return cb(null, true)
+    if (allowedOrigins.includes(origin)) return cb(null, true)
+    cb(new Error(`CORS: origin ${origin} not allowed`))
   },
   credentials: true,
-}));
+}))
+
 // ── Body parsing ──────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }))
 
-// ── Structured HTTP request logging ──────────────────────────────────────────
+// ── HTTP logging ──────────────────────────────────────────────────────────────
 app.use(pinoHttp({ logger, autoLogging: process.env.NODE_ENV !== 'test' }))
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 200,
-  standardHeaders: true,
-  legacyHeaders: false,
+  windowMs: 15 * 60 * 1000, max: 200,
+  standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many requests, please try again later.' },
 })
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
+  windowMs: 15 * 60 * 1000, max: 20,
+  standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many auth attempts, please try again later.' },
+})
+// ✅ NEW — stricter limit just for password reset emails (5 per hour)
+const resetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 5,
+  standardHeaders: true, legacyHeaders: false,
+  message: { status: 'error', message: 'Too many reset requests. Try again in 1 hour.' },
 })
 
 app.use('/api/v1', limiter)
 app.use('/api/v1/auth', authLimiter)
+app.use('/api/v1/auth/forgot-password', resetLimiter)                  // ✅ NEW
 
-// ── Routes (versioned) ────────────────────────────────────────────────────────
-app.use('/api/v1/auth', authRoutes)
-app.use('/api/v1/projects', projectRoutes)
-app.use('/api/v1/expenses', expenseRoutes)
+// ── Routes ────────────────────────────────────────────────────────────────────
+app.use('/api/v1/auth',      authRoutes)
+app.use('/api/v1/projects',  projectRoutes)
+app.use('/api/v1/expenses',  expenseRoutes)
 app.use('/api/v1/documents', documentRoutes)
-app.use('/api/v1/vendors', vendorRoutes)
+app.use('/api/v1/vendors',   vendorRoutes)
+app.use('/api/v1/admin',     adminRoutes)                              // ✅ NEW
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
 
-// ── 404 for unmatched routes ──────────────────────────────────────────────────
+// ── 404 ───────────────────────────────────────────────────────────────────────
 app.all('*', (req, res, next) => {
   next(new AppError(`Route ${req.originalUrl} not found`, 404))
 })
 
-// ── Global error handler (must be last) ───────────────────────────────────────
+// ── Global error handler ──────────────────────────────────────────────────────
 app.use(globalErrorHandler)
 
-// ── DB + server startup ───────────────────────────────────────────────────────
-const startServer = async () => {
-  await mongoose.connect(process.env.MONGODB_URI)
-  logger.info('MongoDB connected')
-
-  const PORT = process.env.PORT || 5000
-  const server = app.listen(PORT, () => logger.info({ port: PORT }, 'Server started'))
-
-  // Graceful shutdown
-  const shutdown = (sig) => {
-    logger.info({ sig }, 'Shutdown signal received')
-    server.close(async () => {
-      await mongoose.connection.close()
-      logger.info('Connections closed. Exiting.')
-      process.exit(0)
-    })
-  }
-  process.on('SIGTERM', () => shutdown('SIGTERM'))
-  process.on('SIGINT', () => shutdown('SIGINT'))
-}
-
-if (process.env.NODE_ENV !== 'test') {
-  startServer().catch((err) => {
-    logger.fatal({ err }, 'Failed to start server')
+// ── Database + start server ───────────────────────────────────────────────────
+const PORT = process.env.PORT || 5000
+mongoose.connect(process.env.MONGODB_URI)
+  .then(() => {
+    logger.info('MongoDB connected')
+    app.listen(PORT, () => logger.info(`Server on port ${PORT}`))
+  })
+  .catch(err => {
+    logger.error({ err }, 'MongoDB connection failed')
     process.exit(1)
   })
-}
 
-module.exports = app // exported for Supertest
+module.exports = app
