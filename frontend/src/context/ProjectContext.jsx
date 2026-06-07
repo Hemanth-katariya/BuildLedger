@@ -1,5 +1,7 @@
+// frontend/src/context/ProjectContext.jsx
 import { createContext, useContext, useState, useCallback } from 'react'
 import { projectsApi } from '../utils/api'
+import { trackEvent } from '../utils/analytics'                        
 
 const ProjectContext = createContext(null)
 
@@ -27,6 +29,7 @@ export function ProjectProvider({ children }) {
 
   const createProject = async (data) => {
     const res = await projectsApi.create(data)
+    trackEvent('create_project', { currency: data.currency || 'INR' }) 
     setProjects(prev => [{ ...res.data.project, totalSpent: 0 }, ...prev])
     return res.data.project
   }
@@ -40,6 +43,7 @@ export function ProjectProvider({ children }) {
 
   const joinProject = async (inviteCode) => {
     const res = await projectsApi.join(inviteCode)
+    trackEvent('join_project')                                          
     setProjects(prev => [{ ...res.data.project, totalSpent: 0 }, ...prev])
     return res.data.project
   }
