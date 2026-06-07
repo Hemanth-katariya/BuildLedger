@@ -23,11 +23,13 @@ api.interceptors.response.use(
 
 // Versioned convenience methods — all routes go through /api/v1/
 export const authApi = {
-  register: (data) => api.post('/api/v1/auth/register', data),
-  login: (data) => api.post('/api/v1/auth/login', data),
-  me: () => api.get('/api/v1/auth/me'),
-  updateMe: (data) => api.patch('/api/v1/auth/me', data),
-  changePassword: (data) => api.patch('/api/v1/auth/change-password', data),
+  register:       (data)          => api.post('/api/v1/auth/register', data),
+  login:          (data)          => api.post('/api/v1/auth/login', data),
+  me:             ()              => api.get('/api/v1/auth/me'),
+  updateMe:       (data)          => api.patch('/api/v1/auth/me', data),
+  changePassword: (data)          => api.patch('/api/v1/auth/change-password', data),
+  forgotPassword: (email)         => api.post('/api/v1/auth/forgot-password', { email }),           // ✅ NEW
+  resetPassword:  (token, password) => api.post(`/api/v1/auth/reset-password/${token}`, { password }), // ✅ NEW
 }
 
 export const projectsApi = {
