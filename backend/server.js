@@ -18,12 +18,13 @@ const projectRoutes  = require('./routes/projects')
 const expenseRoutes  = require('./routes/expenses')
 const documentRoutes = require('./routes/documents')
 const vendorRoutes   = require('./routes/vendors')
-const adminRoutes    = require('./routes/admin')                        // ✅ NEW
+const adminRoutes    = require('./routes/admin')                        
 
 const app = express()
 
 // ── Security headers ──────────────────────────────────────────────────────────
-// ✅ Updated CSP to allow Google Analytics scripts
+app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
+
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -42,7 +43,8 @@ if (process.env.NODE_ENV !== 'production') {
 }
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin && process.env.NODE_ENV !== 'production') return cb(null, true)
+    // Allow requests with no origin (curl, Postman, direct browser URL, Render health checks)
+    if (!origin) return cb(null, true)
     if (allowedOrigins.includes(origin)) return cb(null, true)
     cb(new Error(`CORS: origin ${origin} not allowed`))
   },
@@ -86,7 +88,7 @@ app.use('/api/v1/vendors',   vendorRoutes)
 app.use('/api/v1/admin',     adminRoutes)                              // ✅ NEW
 
 // ── Health check ──────────────────────────────────────────────────────────────
-app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
+// app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.all('*', (req, res, next) => {
