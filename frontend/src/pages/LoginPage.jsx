@@ -34,6 +34,11 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:16 }}>
             <Input label="Email" type="email" placeholder="you@example.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
             <Input label="Password" type="password" placeholder="••••••••" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required />
+            <div style={{ textAlign:'right', marginTop:-8 }}>
+              <Link to="/forgot-password" style={{ fontSize:'12px', color:'var(--accent)' }}>
+                Forgot password?
+              </Link>
+            </div>
             {error && <p style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'8px 12px', borderRadius:'var(--radius-sm)' }}>{error}</p>}
             <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>Sign in</Btn>
           </form>
