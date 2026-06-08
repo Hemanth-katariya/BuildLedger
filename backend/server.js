@@ -100,14 +100,20 @@ app.use(globalErrorHandler)
 
 // ── Database + start server ───────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => {
+
+const startServer = async () => {
+  try {
+    await mongoose.connect(process.env.MONGODB_URI)
     logger.info('MongoDB connected')
     app.listen(PORT, () => logger.info(`Server on port ${PORT}`))
-  })
-  .catch(err => {
+  } catch (err) {
     logger.error({ err }, 'MongoDB connection failed')
     process.exit(1)
-  })
+  }
+}
+
+if (require.main === module) {
+  startServer()
+}
 
 module.exports = app

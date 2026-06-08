@@ -220,7 +220,7 @@ describe('GET /api/v1/expenses/export/:projectId (CSV injection)', () => {
       .get(`/api/v1/expenses/export/${project._id}`)
       .set('Authorization', `Bearer ${token}`)
     expect(res.status).toBe(200)
-    expect(res.text).not.toContain('=HYPERLINK') // raw formula must not appear
+    expect(res.text).not.toContain(',=HYPERLINK') // raw formula at cell start must not appear
     expect(res.text).toContain("'=HYPERLINK")     // prefixed with single quote
   })
 

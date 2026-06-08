@@ -1,0 +1,7 @@
+{
+  "name": "construction-tracker",
+  "private": true,
+  "scripts": {
+    "test": "cd backend && npm test -- --coverage"
+  }
+}

@@ -21,7 +21,6 @@ const projectSchema = new mongoose.Schema({
 }, { timestamps: true })
 
 projectSchema.index({ 'members.user': 1 })
-projectSchema.index({ inviteCode: 1 })
 projectSchema.pre(/^find/, function(next) {
   this.where({ isDeleted: false });
   next();
