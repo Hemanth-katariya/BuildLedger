@@ -1,65 +1,83 @@
+// frontend/src/utils/api.js
 import axios from 'axios'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '',
 })
 
+// Attach JWT to every request
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
+// ✅ FIXED: only redirect to login on 401 from protected routes,
+// never on the startup /me check (that would log out on Render cold start)
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    const is401       = err.response?.status === 401
+    const isStartupMe = err.config?.url?.includes('/auth/me') && !err.config?._isRetry
+    if (is401 && !isStartupMe) {
       localStorage.removeItem('token')
+      localStorage.removeItem('user')
       window.location.href = '/login'
     }
     return Promise.reject(err)
   }
 )
 
-// Versioned convenience methods — all routes go through /api/v1/
 export const authApi = {
-  register:       (data)          => api.post('/api/v1/auth/register', data),
-  login:          (data)          => api.post('/api/v1/auth/login', data),
-  me:             ()              => api.get('/api/v1/auth/me'),
-  updateMe:       (data)          => api.patch('/api/v1/auth/me', data),
-  changePassword: (data)          => api.patch('/api/v1/auth/change-password', data),
-  forgotPassword: (email)         => api.post('/api/v1/auth/forgot-password', { email }),           // ✅ NEW
-  resetPassword:  (token, password) => api.post(`/api/v1/auth/reset-password/${token}`, { password }), // ✅ NEW
+  register:       (data)           => api.post('/api/v1/auth/register', data),
+  login:          (data)           => api.post('/api/v1/auth/login', data),
+  me:             ()               => api.get('/api/v1/auth/me'),
+  updateMe:       (data)           => api.patch('/api/v1/auth/me', data),
+  changePassword: (data)           => api.patch('/api/v1/auth/change-password', data),
+  forgotPassword: (email)          => api.post('/api/v1/auth/forgot-password', { email }),
+  resetPassword:  (token, password)=> api.post(`/api/v1/auth/reset-password/${token}`, { password }),
 }
 
 export const projectsApi = {
-  list: () => api.get('/api/v1/projects'),
-  get: (id) => api.get(`/api/v1/projects/${id}`),
-  create: (data) => api.post('/api/v1/projects', data),
-  update: (id, data) => api.patch(`/api/v1/projects/${id}`, data),
-  join: (inviteCode) => api.post('/api/v1/projects/join', { inviteCode }),
-  regenerateInvite: (id) => api.post(`/api/v1/projects/${id}/regenerate-invite`),
-  removeMember: (projectId, userId) => api.delete(`/api/v1/projects/${projectId}/members/${userId}`),
-  archive: (id) => api.patch(`/api/v1/projects/${id}/archive`),
+  list:             ()               => api.get('/api/v1/projects'),
+  get:              (id)             => api.get(`/api/v1/projects/${id}`),
+  create:           (data)           => api.post('/api/v1/projects', data),
+  update:           (id, data)       => api.patch(`/api/v1/projects/${id}`, data),
+  join:             (inviteCode)     => api.post('/api/v1/projects/join', { inviteCode }),
+  regenerateInvite: (id)             => api.post(`/api/v1/projects/${id}/regenerate-invite`),
+  removeMember:     (pid, uid)       => api.delete(`/api/v1/projects/${pid}/members/${uid}`),
+  archive:          (id)             => api.patch(`/api/v1/projects/${id}/archive`),
 }
 
 export const expensesApi = {
-  list: (params) => api.get('/api/v1/expenses', { params }),
-  create: (formData) => api.post('/api/v1/expenses', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  update: (id, formData) => api.patch(`/api/v1/expenses/${id}`, formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  delete: (id) => api.delete(`/api/v1/expenses/${id}`),
-  analytics: (projectId) => api.get(`/api/v1/expenses/analytics/${projectId}`),
-  export: (projectId) => api.get(`/api/v1/expenses/export/${projectId}`, { responseType: 'blob' }),
+  list:     (params)    => api.get('/api/v1/expenses', { params }),
+  create:   (fd)        => api.post('/api/v1/expenses', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  update:   (id, fd)    => api.patch(`/api/v1/expenses/${id}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  delete:   (id)        => api.delete(`/api/v1/expenses/${id}`),
+  analytics:(projectId) => api.get(`/api/v1/expenses/analytics/${projectId}`),
+  export:   (projectId) => api.get(`/api/v1/expenses/export/${projectId}`, { responseType: 'blob' }),
 }
 
 export const documentsApi = {
-  list: (params) => api.get('/api/v1/documents', { params }),
-  upload: (formData) => api.post('/api/v1/documents', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  delete: (id) => api.delete(`/api/v1/documents/${id}`),
+  list:   (params) => api.get('/api/v1/documents', { params }),
+  upload: (fd)     => api.post('/api/v1/documents', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  delete: (id)     => api.delete(`/api/v1/documents/${id}`),
 }
 
 export const vendorsApi = {
   list: (projectId) => api.get('/api/v1/vendors', { params: { projectId } }),
+}
+
+
+export const adminApi = {
+  stats:            ()              => api.get('/api/v1/admin/stats'),
+  users:            (params)        => api.get('/api/v1/admin/users', { params }),
+  projects:         (params)        => api.get('/api/v1/admin/projects', { params }),
+  projectExpenses:  (id, params)    => api.get(`/api/v1/admin/projects/${id}/expenses`, { params }),
+  projectDocuments: (id, params)    => api.get(`/api/v1/admin/projects/${id}/documents`, { params }),
+  audit:            (params)        => api.get('/api/v1/admin/audit', { params }),
+  makeAdmin:        (userId)        => api.patch(`/api/v1/admin/users/${userId}/make-admin`),
+  deleteUser:       (userId)        => api.delete(`/api/v1/admin/users/${userId}`),
 }
 
 export default api

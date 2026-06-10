@@ -1,8 +1,10 @@
+
 import { NavLink, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, Receipt, FolderOpen, Users, BarChart2, Settings, LogOut, HardHat } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useProjects } from '../../context/ProjectContext'
 import { Avatar } from '../ui'
+import { LayoutDashboard, Receipt, FolderOpen, Users, BarChart2, Settings, LogOut, HardHat, ShieldCheck } from 'lucide-react'
 
 const NAV = [
   { to: 'dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
@@ -56,6 +58,14 @@ export default function Sidebar({ projectId }) {
           style={{ display:'flex', alignItems:'center', gap:7, width:'100%', padding:'7px 10px', borderRadius:'var(--radius-sm)', border:'none', background:'none', fontSize:'13px', color:'var(--text-tertiary)', cursor:'pointer' }}
           onMouseEnter={e => e.currentTarget.style.color = 'var(--red)'}
           onMouseLeave={e => e.currentTarget.style.color = 'var(--text-tertiary)'}>
+           {user?.isAdmin && (
+  <button
+    onClick={() => navigate('/admin')}
+    style={{ display:'flex', alignItems:'center', gap:7, width:'100%', padding:'7px 10px', borderRadius:'var(--radius-sm)', border:'none', background:'none', fontSize:'13px', color:'var(--accent)', cursor:'pointer', marginBottom:4 }}
+  >
+    <ShieldCheck size={14} /> Admin panel
+  </button>
+)}
           <LogOut size={14} /> Sign out
         </button>
       </div>
