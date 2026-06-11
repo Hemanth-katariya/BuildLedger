@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { authApi } from '../utils/api'
 import { Input, Btn } from '../components/ui'
-import { HardHat } from 'lucide-react'
+import { HardHat, AlertCircle } from 'lucide-react'
 
 export default function ResetPasswordPage() {
   const { token }             = useParams()
@@ -24,7 +24,9 @@ export default function ResetPasswordPage() {
       localStorage.setItem('token', res.data.token)
       navigate('/projects')
     } catch (err) {
-      setError(err.response?.data?.message || 'Reset failed. The link may have expired.')
+      const errorMessage = err.response?.data?.message || err.message || 'Reset failed. The link may have expired.'
+      setError(errorMessage)
+      console.error('Reset password error:', err)
     } finally {
       setLoading(false)
     }
@@ -62,9 +64,10 @@ export default function ResetPasswordPage() {
               required
             />
             {error && (
-              <p style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'8px 12px', borderRadius:'var(--radius-sm)' }}>
-                {error}
-              </p>
+              <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}>
+                <AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} />
+                <span>{error}</span>
+              </div>
             )}
             <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>
               Set new password

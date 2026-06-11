@@ -1,4 +1,5 @@
-import { X } from 'lucide-react'
+import { X, Eye, EyeOff } from 'lucide-react'
+import { useState } from 'react'
 import { getInitials } from '../../utils/helpers'
 
 export function Btn({ children, variant = 'primary', size = 'md', loading, icon, style: s, ...props }) {
@@ -19,15 +20,30 @@ export function Btn({ children, variant = 'primary', size = 'md', loading, icon,
 }
 
 export function Input({ label, error, ...props }) {
+  const [showPassword, setShowPassword] = useState(false)
+  const isPassword = props.type === 'password'
+  
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:'5px' }}>
       {label && <label style={{ fontSize:'13px', fontWeight:500, color:'var(--text-secondary)' }}>{label}</label>}
-      <input
-        style={{ padding:'8px 12px', border:`1px solid ${error?'var(--red)':'var(--border)'}`, borderRadius:'var(--radius-sm)', fontSize:'14px', background:'var(--surface)', color:'var(--text-primary)', outline:'none', width:'100%' }}
-        onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-        onBlur={e => e.target.style.borderColor = error ? 'var(--red)' : 'var(--border)'}
-        {...props}
-      />
+      <div style={{ position:'relative', display:'flex', alignItems:'center' }}>
+        <input
+          style={{ padding:'8px 12px', paddingRight:isPassword?'40px':'12px', border:`1px solid ${error?'var(--red)':'var(--border)'}`, borderRadius:'var(--radius-sm)', fontSize:'14px', background:'var(--surface)', color:'var(--text-primary)', outline:'none', width:'100%' }}
+          onFocus={e => e.target.style.borderColor = 'var(--accent)'}
+          onBlur={e => e.target.style.borderColor = error ? 'var(--red)' : 'var(--border)'}
+          type={isPassword && showPassword ? 'text' : props.type}
+          {...(isPassword ? { ...props, type: undefined } : props)}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            style={{ position:'absolute', right:'10px', background:'none', border:'none', cursor:'pointer', color:'var(--text-secondary)', display:'flex', padding:'4px', alignItems:'center', justifyContent:'center' }}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        )}
+      </div>
       {error && <span style={{ fontSize:'12px', color:'var(--red)' }}>{error}</span>}
     </div>
   )
