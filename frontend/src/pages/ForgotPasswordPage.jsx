@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authApi } from '../utils/api'
 import { Input, Btn } from '../components/ui'
-import { HardHat } from 'lucide-react'
+import { HardHat, AlertCircle, CheckCircle } from 'lucide-react'
 
 export default function ForgotPasswordPage() {
   const [email,   setEmail]   = useState('')
@@ -18,8 +18,10 @@ export default function ForgotPasswordPage() {
     try {
       await authApi.forgotPassword(email)
       setSent(true)
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || err.message || 'Failed to send reset link. Please check your email and try again.'
+      setError(errorMessage)
+      console.error('Forgot password error:', err)
     } finally {
       setLoading(false)
     }
@@ -42,7 +44,10 @@ export default function ForgotPasswordPage() {
           {sent ? (
             // Success state
             <div style={{ textAlign:'center' }}>
-              <p style={{ fontSize:'15px', marginBottom:8 }}>Check your inbox</p>
+              <div style={{ display:'flex', justifyContent:'center', marginBottom:'16px' }}>
+                <CheckCircle size={40} color="var(--green)" />
+              </div>
+              <p style={{ fontSize:'15px', fontWeight:600, marginBottom:8 }}>Check your inbox</p>
               <p style={{ fontSize:'13px', color:'var(--text-secondary)', lineHeight:1.6 }}>
                 If <strong>{email}</strong> is registered, a reset link has been sent.
                 It expires in 1 hour.
@@ -66,9 +71,10 @@ export default function ForgotPasswordPage() {
                 required
               />
               {error && (
-                <p style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'8px 12px', borderRadius:'var(--radius-sm)' }}>
-                  {error}
-                </p>
+                <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}>
+                  <AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} />
+                  <span>{error}</span>
+                </div>
               )}
               <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>
                 Send reset link

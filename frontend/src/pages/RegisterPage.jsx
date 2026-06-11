@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { Input, Btn } from '../components/ui'
-import { HardHat } from 'lucide-react'
+import { HardHat, AlertCircle } from 'lucide-react'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -18,7 +18,9 @@ export default function RegisterPage() {
       await register(form.name, form.email, form.password)
       navigate('/projects')
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed')
+      const errorMessage = err.response?.data?.message || err.message || 'Registration failed. Please try again.'
+      setError(errorMessage)
+      console.error('Registration error:', err)
     } finally { setLoading(false) }
   }
 
@@ -35,7 +37,7 @@ export default function RegisterPage() {
             <Input label="Full name" type="text" placeholder="Ramesh Kumar" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
             <Input label="Email" type="email" placeholder="you@example.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
             <Input label="Password" type="password" placeholder="Min 6 characters" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required minLength={6} />
-            {error && <p style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'8px 12px', borderRadius:'var(--radius-sm)' }}>{error}</p>}
+            {error && <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}><AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} /><span>{error}</span></div>}
             <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>Create account</Btn>
           </form>
           <p style={{ textAlign:'center', marginTop:18, fontSize:'13px', color:'var(--text-secondary)' }}>

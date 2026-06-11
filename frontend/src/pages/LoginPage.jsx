@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { Input, Btn } from '../components/ui'
-import { HardHat } from 'lucide-react'
+import { HardHat, AlertCircle } from 'lucide-react'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -18,7 +18,9 @@ export default function LoginPage() {
       await login(form.email, form.password)
       navigate('/projects')
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed')
+      const errorMessage = err.response?.data?.message || err.message || 'Login failed. Please try again.'
+      setError(errorMessage)
+      console.error('Login error:', err)
     } finally { setLoading(false) }
   }
 
@@ -39,7 +41,7 @@ export default function LoginPage() {
                 Forgot password?
               </Link>
             </div>
-            {error && <p style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'8px 12px', borderRadius:'var(--radius-sm)' }}>{error}</p>}
+            {error && <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}><AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} /><span>{error}</span></div>}
             <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>Sign in</Btn>
           </form>
           <p style={{ textAlign:'center', marginTop:18, fontSize:'13px', color:'var(--text-secondary)' }}>
