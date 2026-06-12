@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { Input, Btn } from '../components/ui'
-import { HardHat, AlertCircle } from 'lucide-react'
+import { HardHat, AlertCircle, Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -10,6 +10,7 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -35,7 +36,15 @@ export default function LoginPage() {
         <div style={{ background:'var(--surface)', borderRadius:'var(--radius-lg)', border:'1px solid var(--border)', padding:'28px', boxShadow:'var(--shadow)' }}>
           <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:16 }}>
             <Input label="Email" type="email" placeholder="you@example.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
-            <Input label="Password" type="password" placeholder="••••••••" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required />
+            <div>
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
+                <label style={{ fontSize:'13px', fontWeight:500, color:'var(--text-secondary)' }}>Password</label>
+                <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ background:'none', border:'none', cursor:'pointer', padding:0, display:'flex', alignItems:'center' }}>
+                  {showPassword ? <EyeOff size={16} color='var(--text-tertiary)' /> : <Eye size={16} color='var(--text-tertiary)' />}
+                </button>
+              </div>
+              <input type={showPassword ? 'text' : 'password'} placeholder="••••••••" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required style={{ width:'100%', padding:'8px 10px', border:'1px solid var(--border)', borderRadius:'var(--radius-sm)', fontSize:'13px', fontFamily:'var(--font)', background:'var(--surface)', outline:'none', transition:'border-color 0.2s' }} onFocus={e => e.target.style.borderColor='var(--accent)'} onBlur={e => e.target.style.borderColor='var(--border)'} />
+            </div>
             <div style={{ textAlign:'right', marginTop:-8 }}>
               <Link to="/forgot-password" style={{ fontSize:'12px', color:'var(--accent)' }}>
                 Forgot password?
