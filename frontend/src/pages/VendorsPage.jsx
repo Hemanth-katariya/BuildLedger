@@ -7,6 +7,75 @@ import { Search } from 'lucide-react'
 import { vendorsApi, expensesApi } from '../utils/api'
 import toast from 'react-hot-toast'
 
+const SkeletonListLoader = () => {
+  const skeletonStyle = {
+    animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+    background: 'linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%)',
+    backgroundSize: '200% 100%',
+  }
+
+  return (
+    <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
+      {[1, 2, 3].map(i => (
+        <div key={i} style={{ padding: '12px 16px', borderBottom: i < 3 ? '1px solid var(--border)' : 'none' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ height: 16, borderRadius: 'var(--radius-sm)', marginBottom: 8, ...skeletonStyle }} />
+              <div style={{ height: 12, borderRadius: 'var(--radius-sm)', width: '75%', ...skeletonStyle }} />
+            </div>
+            <div style={{ height: 16, borderRadius: 'var(--radius-sm)', width: 80, ...skeletonStyle }} />
+          </div>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
+            {[1, 2].map(j => (
+              <div key={j} style={{ height: 20, borderRadius: 'var(--radius-sm)', width: 60, ...skeletonStyle }} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div style={{ padding: '10px 16px', background: 'var(--surface-2)', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+        <div style={{ height: 12, borderRadius: 'var(--radius-sm)', width: 100, ...skeletonStyle }} />
+        <div style={{ height: 12, borderRadius: 'var(--radius-sm)', width: 80, ...skeletonStyle }} />
+      </div>
+    </div>
+  )
+}
+
+const SkeletonDetailLoader = () => {
+  const skeletonStyle = {
+    animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+    background: 'linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%)',
+    backgroundSize: '200% 100%',
+  }
+
+  return (
+    <Card>
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ height: 24, borderRadius: 'var(--radius-sm)', marginBottom: 12, width: '40%', ...skeletonStyle }} />
+        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+          {[1, 2, 3, 4].map(i => (
+            <div key={i}>
+              <div style={{ height: 12, borderRadius: 'var(--radius-sm)', marginBottom: 6, width: 60, ...skeletonStyle }} />
+              <div style={{ height: 20, borderRadius: 'var(--radius-sm)', width: 100, ...skeletonStyle }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div style={{ height: 12, borderRadius: 'var(--radius-sm)', marginBottom: 12, width: 120, ...skeletonStyle }} />
+        {[1, 2, 3].map(i => (
+          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: i < 3 ? '1px solid var(--border)' : 'none' }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ height: 13, borderRadius: 'var(--radius-sm)', marginBottom: 6, width: '30%', ...skeletonStyle }} />
+              <div style={{ height: 12, borderRadius: 'var(--radius-sm)', width: '20%', ...skeletonStyle }} />
+            </div>
+            <div style={{ height: 16, borderRadius: 'var(--radius-sm)', width: 120, ...skeletonStyle }} />
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
 export default function VendorsPage() {
   const { projectId } = useParams()
   const { currentProject } = useProjects()
@@ -55,7 +124,7 @@ export default function VendorsPage() {
               style={{ paddingLeft: 32, padding: '7px 10px 7px 32px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'var(--surface)', width: '100%', outline: 'none' }} />
           </div>
           {loading
-            ? <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Spinner /></div>
+            ? <SkeletonListLoader />
             : filtered.length === 0
               ? <Empty icon="👷" title="No vendors" subtitle="Add expenses to see vendors here." />
               : (
@@ -117,7 +186,7 @@ export default function VendorsPage() {
                 </div>
               </div>
               {loadingExp
-                ? <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Spinner /></div>
+                ? <SkeletonDetailLoader />
                 : (
                   <div>
                     <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 12 }}>Payment history</h3>
