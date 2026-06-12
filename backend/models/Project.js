@@ -20,7 +20,7 @@ const projectSchema = new mongoose.Schema({
   deletedAt: { type: Date, default: null }
 }, { timestamps: true })
 
-projectSchema.index({ 'members.user': 1, 'createdAt': -1 })
+projectSchema.index({ 'members': 1, 'createdAt': -1 })
 projectSchema.pre(/^find/, function(next) {
   this.where({ isDeleted: false });
   next();
