@@ -1,10 +1,9 @@
 
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Receipt, FolderOpen, Users, BarChart2, Settings, LogOut, HardHat } from 'lucide-react'
+import { LayoutDashboard, Receipt, FolderOpen, Users, BarChart2, Settings, LogOut, HardHat, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useProjects } from '../../context/ProjectContext'
 import { Avatar } from '../ui'
-import { LayoutDashboard, Receipt, FolderOpen, Users, BarChart2, Settings, LogOut, HardHat, ShieldCheck } from 'lucide-react'
 
 const NAV = [
   { to: 'dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
