@@ -1,3 +1,59 @@
+/* DM Sans Font Family - Local */
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/src/assets/fonts/dm-sans-300.woff2') format('woff2'),
+       url('/src/assets/fonts/dm-sans-300.woff') format('woff');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/src/assets/fonts/dm-sans-400.woff2') format('woff2'),
+       url('/src/assets/fonts/dm-sans-400.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/src/assets/fonts/dm-sans-500.woff2') format('woff2'),
+       url('/src/assets/fonts/dm-sans-500.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/src/assets/fonts/dm-sans-600.woff2') format('woff2'),
+       url('/src/assets/fonts/dm-sans-600.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* DM Mono Font Family - Local */
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/src/assets/fonts/dm-mono-400.woff2') format('woff2'),
+       url('/src/assets/fonts/dm-mono-400.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('/src/assets/fonts/dm-mono-500.woff2') format('woff2'),
+       url('/src/assets/fonts/dm-mono-500.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
@@ -43,3 +99,12 @@ button, input, select, textarea { font-family: var(--font); }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+@keyframes pulse {
+  0%, 100% {
+    background-position: 200% 0;
+  }
+  50% {
+    background-position: -200% 0;
+  }
+}
