@@ -5,7 +5,9 @@ import { Toaster } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ProjectProvider } from './context/ProjectContext'
 import Sidebar from './components/layout/Sidebar'
+import Header from './components/layout/Header'
 import { Spinner } from './components/ui'
+import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ProjectsPage from './pages/ProjectsPage'
@@ -53,9 +55,14 @@ function RequireAdmin({ children }) {
 function ProjectLayout() {
   const { projectId } = useParams()
   return (
-    <div style={{ display:'flex', minHeight:'100vh' }}>
+    <div style={{ display:'flex', minHeight:'100vh', background: 'var(--bg)' }}>
       <Sidebar projectId={projectId} />
-      <main style={{ flex:1, overflow:'auto', minWidth:0 }}><Outlet /></main>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <Header projectId={projectId} />
+        <main style={{ flex: 1, overflow: 'auto', padding: '24px' }}>
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
@@ -71,6 +78,7 @@ export default function App() {
             toastOptions={{ style:{ fontFamily:'var(--font)', fontSize:'14px', borderRadius:'8px' }, duration:3500 }}
           />
           <Routes>
+            <Route path="/"                      element={<LandingPage />} />
             <Route path="/login"                 element={<LoginPage />} />
             <Route path="/register"              element={<RegisterPage />} />
             <Route path="/forgot-password"       element={<ForgotPasswordPage />} />
@@ -79,7 +87,6 @@ export default function App() {
             {/* ✅ Admin route — only accessible if isAdmin: true */}
             <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
 
-            <Route path="/" element={<RequireAuth><Navigate to="/projects" replace /></RequireAuth>} />
             <Route path="/projects" element={<RequireAuth><ProjectsPage /></RequireAuth>} />
             <Route path="/projects/:projectId" element={<RequireAuth><ProjectLayout /></RequireAuth>}>
               <Route index element={<Navigate to="dashboard" replace />} />

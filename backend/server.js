@@ -18,7 +18,8 @@ const projectRoutes  = require('./routes/projects')
 const expenseRoutes  = require('./routes/expenses')
 const documentRoutes = require('./routes/documents')
 const vendorRoutes   = require('./routes/vendors')
-const adminRoutes    = require('./routes/admin')                        
+const adminRoutes    = require('./routes/admin')
+const inboundRoutes  = require('./routes/inbound') // ✅ NEW
 
 const app = express()
 
@@ -85,7 +86,8 @@ app.use('/api/v1/projects',  projectRoutes)
 app.use('/api/v1/expenses',  expenseRoutes)
 app.use('/api/v1/documents', documentRoutes)
 app.use('/api/v1/vendors',   vendorRoutes)
-app.use('/api/v1/admin',     adminRoutes)                              // ✅ NEW
+app.use('/api/v1/admin',     adminRoutes)
+app.use('/api/v1/inbound',   inboundRoutes)                              // ✅ NEW
 
 // ── Health check ──────────────────────────────────────────────────────────────
 // app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
