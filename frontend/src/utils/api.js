@@ -52,7 +52,7 @@ export const projectsApi = {
 
 export const expensesApi = {
   list:     (params)    => api.get('/api/v1/expenses', { params }),
-  create:   (fd)        => api.post('/api/v1/expenses', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  create:   (fd)        => api.post(`/api/v1/expenses?projectId=${fd.get('projectId')}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
   update:   (id, fd)    => api.patch(`/api/v1/expenses/${id}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
   delete:   (id)        => api.delete(`/api/v1/expenses/${id}`),
   analytics:(projectId) => api.get(`/api/v1/expenses/analytics/${projectId}`),
@@ -61,7 +61,7 @@ export const expensesApi = {
 
 export const documentsApi = {
   list:   (params) => api.get('/api/v1/documents', { params }),
-  upload: (fd)     => api.post('/api/v1/documents', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  upload: (fd)     => api.post(`/api/v1/documents?projectId=${fd.get('projectId')}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
   delete: (id)     => api.delete(`/api/v1/documents/${id}`),
 }
 
