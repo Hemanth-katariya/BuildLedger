@@ -28,6 +28,7 @@ export default function ExpensesPage() {
   const [receipt, setReceipt] = useState(null)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(null)
+  const [deleteTargetId, setDeleteTargetId] = useState(null)
 
   const fetchExpenses = useCallback(async (p = 1) => {
     setLoading(true)
@@ -97,19 +98,23 @@ export default function ExpensesPage() {
     finally { setSaving(false) }
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this expense?')) return
-    setDeleting(id)
+  const handleDeleteClick = (id) => {
+    setDeleteTargetId(id)
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTargetId) return
+    setDeleting(deleteTargetId)
     try {
-      await expensesApi.delete(id)
+      await expensesApi.delete(deleteTargetId)
       toast.success('Deleted')
-      
-     
       trackEvent('delete_expense')
-      
       fetchExpenses(page)
     } catch { toast.error('Failed to delete') }
-    finally { setDeleting(null) }
+    finally {
+      setDeleting(null)
+      setDeleteTargetId(null)
+    }
   }
 
   const handleExport = async () => {
@@ -204,7 +209,7 @@ export default function ExpensesPage() {
                     </div>
                     <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                       <button onClick={() => openEdit(e)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4 }}><Pencil size={13} /></button>
-                      <button onClick={() => handleDelete(e._id)} disabled={deleting === e._id} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: 4 }}>
+                      <button onClick={() => handleDeleteClick(e._id)} disabled={deleting === e._id} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: 4 }}>
                         {deleting === e._id ? <Spinner size={13} /> : <Trash2 size={13} />}
                       </button>
                     </div>
@@ -225,6 +230,19 @@ export default function ExpensesPage() {
           ))}
         </div>
       )}
+
+      {/* Delete confirmation modal */}
+      <Modal open={Boolean(deleteTargetId)} onClose={() => setDeleteTargetId(null)} title="Delete expense" width={420}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
+            This expense will be removed permanently. Continue?
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <Btn variant="ghost" type="button" onClick={() => setDeleteTargetId(null)}>Cancel</Btn>
+            <Btn variant="danger" type="button" loading={deleting === deleteTargetId} onClick={handleDeleteConfirm}>Delete</Btn>
+          </div>
+        </div>
+      </Modal>
 
       {/* Form modal */}
       <Modal open={showForm} onClose={() => setShowForm(false)} title={editing ? 'Edit expense' : 'Add expense'} width={560}>
