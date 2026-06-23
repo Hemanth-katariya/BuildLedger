@@ -70,6 +70,21 @@ describe('POST /api/v1/auth/login', () => {
   })
 })
 
+describe('POST /api/v1/auth/forgot-password', () => {
+  it('returns a success response for a registered email even when email transport is not configured', async () => {
+    await request(app).post('/api/v1/auth/register').send({
+      name: 'Reset', email: 'reset@example.com', password: 'secure123',
+    })
+
+    const res = await request(app).post('/api/v1/auth/forgot-password').send({
+      email: 'reset@example.com',
+    })
+
+    expect(res.status).toBe(200)
+    expect(res.body.message).toMatch(/reset link/i)
+  })
+})
+
 describe('GET /api/v1/auth/me', () => {
   it('returns the current user when authenticated', async () => {
     const reg = await request(app).post('/api/v1/auth/register').send({
