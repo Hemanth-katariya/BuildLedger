@@ -2,20 +2,42 @@
 const nodemailer = require('nodemailer')
 const logger = require('./logger')
 
-const transporter = nodemailer.createTransport({
-  host:   process.env.EMAIL_HOST,
-  port:   parseInt(process.env.EMAIL_PORT || '587'),
-  secure: false,   // true for 465, false for 587
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-})
+let transporter = null
+
+const hasSmtpConfig = () => Boolean(
+  process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASS
+)
+
+const getTransporter = () => {
+  if (transporter) return transporter
+  if (!hasSmtpConfig()) {
+    logger.warn('Email transport is not configured; password reset links will not be emailed.')
+    return null
+  }
+
+  transporter = nodemailer.createTransport({
+    host: process.env.EMAIL_HOST,
+    port: parseInt(process.env.EMAIL_PORT || '587', 10),
+    secure: false,
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS,
+    },
+  })
+
+  return transporter
+}
 
 exports.sendPasswordResetEmail = async (to, resetUrl) => {
+  const transport = getTransporter()
+  if (!transport) {
+    logger.warn({ to, resetUrl }, 'Password reset email skipped because SMTP settings are missing')
+    return { sent: false, skipped: true }
+  }
+
   try {
-    await transporter.sendMail({
-      from:    process.env.EMAIL_FROM,
+    await transport.sendMail({
+      from: process.env.EMAIL_FROM || 'noreply@buildledger.app',
       to,
       subject: 'BuildLedger — Reset your password',
       html: `
@@ -37,6 +59,8 @@ exports.sendPasswordResetEmail = async (to, resetUrl) => {
         </div>
       `,
     })
+
+    return { sent: true }
   } catch (err) {
     logger.error({ err }, 'Failed to send password reset email')
     throw err
