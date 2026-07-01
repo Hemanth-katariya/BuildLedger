@@ -23,6 +23,10 @@ const getTransporter = () => {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
     },
+    // Timeouts to prevent hanging when SMTP is unreachable or slow
+    connectionTimeout: 10000,  // 10s to establish TCP connection
+    greetingTimeout:   10000,  // 10s for SMTP greeting
+    socketTimeout:     15000,  // 15s for socket inactivity
   })
 
   return transporter
@@ -62,7 +66,9 @@ exports.sendPasswordResetEmail = async (to, resetUrl) => {
 
     return { sent: true }
   } catch (err) {
-    logger.error({ err }, 'Failed to send password reset email')
-    throw err
+    // Log the error but do NOT throw — the route should still return 200
+    // to avoid revealing whether an email was actually sent (security)
+    logger.error({ err, to }, 'Failed to send password reset email')
+    return { sent: false, error: err.message }
   }
 }
