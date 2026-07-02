@@ -1,9 +1,11 @@
 // frontend/src/pages/ForgotPasswordPage.jsx
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { authApi } from '../utils/api'
 import { Input, Btn } from '../components/ui'
-import { HardHat, AlertCircle, CheckCircle } from 'lucide-react'
+import { HardHat, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react'
+
+const RESEND_COOLDOWN = 30 // seconds
 
 export default function ForgotPasswordPage() {
   const [email,   setEmail]   = useState('')
@@ -11,20 +13,44 @@ export default function ForgotPasswordPage() {
   const [sent,    setSent]    = useState(false)
   const [error,   setError]   = useState('')
 
+  // Resend cooldown timer
+  const [cooldown, setCooldown] = useState(0)
+  const timerRef = useRef(null)
+
+  useEffect(() => {
+    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+  }, [])
+
+  const startCooldown = () => {
+    setCooldown(RESEND_COOLDOWN)
+    timerRef.current = setInterval(() => {
+      setCooldown(prev => {
+        if (prev <= 1) { clearInterval(timerRef.current); return 0 }
+        return prev - 1
+      })
+    }, 1000)
+  }
+
   const handleSubmit = async (e) => {
-    e.preventDefault()
+    if (e) e.preventDefault()
     setLoading(true)
     setError('')
     try {
       await authApi.forgotPassword(email)
       setSent(true)
+      startCooldown()
     } catch (err) {
-      const errorMessage = err.response?.data?.message || err.message || 'Failed to send reset link. Please check your email and try again.'
+      const errorMessage = err.response?.data?.message || err.message || 'Failed to send reset link. Please try again.'
       setError(errorMessage)
       console.error('Forgot password error:', err)
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleResend = () => {
+    if (cooldown > 0 || loading) return
+    handleSubmit()
   }
 
   return (
@@ -55,6 +81,40 @@ export default function ForgotPasswordPage() {
               <p style={{ fontSize:'13px', color:'var(--text-secondary)', marginTop:12 }}>
                 Did not receive it? Check your spam folder.
               </p>
+
+              {/* Resend button */}
+              <button
+                onClick={handleResend}
+                disabled={cooldown > 0 || loading}
+                style={{
+                  marginTop: 16,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 16px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  fontFamily: 'var(--font)',
+                  color: cooldown > 0 ? 'var(--text-tertiary)' : 'var(--accent)',
+                  background: 'none',
+                  border: `1px solid ${cooldown > 0 ? 'var(--border)' : 'var(--accent)'}`,
+                  borderRadius: 'var(--radius-sm)',
+                  cursor: cooldown > 0 || loading ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.2s',
+                  opacity: loading ? 0.6 : 1,
+                }}
+              >
+                <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+                {loading ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend email'}
+              </button>
+
+              {/* Show error on resend failure */}
+              {error && (
+                <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)', marginTop: 14, textAlign: 'left' }}>
+                  <AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} />
+                  <span>{error}</span>
+                </div>
+              )}
             </div>
           ) : (
             // Form state

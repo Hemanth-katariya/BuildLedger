@@ -103,10 +103,16 @@ app.use(globalErrorHandler)
 // ── Database + start server ───────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000
 
+const { verifySmtpConnection } = require('./utils/mailer')
+
 const startServer = async () => {
   try {
     await mongoose.connect(process.env.MONGODB_URI)
     logger.info('MongoDB connected')
+
+    // Best-effort: verify SMTP credentials early so bad config is obvious in logs
+    verifySmtpConnection().catch(() => { /* already logged inside */ })
+
     app.listen(PORT, () => logger.info(`Server on port ${PORT}`))
   } catch (err) {
     logger.error({ err }, 'MongoDB connection failed')
