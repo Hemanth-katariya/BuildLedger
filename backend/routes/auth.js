@@ -84,9 +84,22 @@ router.post('/forgot-password', catchAsync(async (req, res) => {
 
   const resetUrl = `${process.env.CLIENT_URL}/reset-password/${plainToken}`
 
-  // Fire-and-forget: send the email in the background so the response returns immediately.
-  // sendPasswordResetEmail already catches errors internally and logs them.
-  sendPasswordResetEmail(user.email, resetUrl)
+  // Await the email so we can tell the user if it actually failed
+  const result = await sendPasswordResetEmail(user.email, resetUrl)
+
+  if (!result.sent) {
+    // Clear the token so the user can try again immediately
+    user.resetToken       = undefined
+    user.resetTokenExpiry = undefined
+    await user.save({ validateBeforeSave: false })
+
+    throw new AppError(
+      result.skipped
+        ? 'Email service is not configured. Please contact support.'
+        : 'Failed to send reset email. Please try again shortly.',
+      502
+    )
+  }
 
   res.json({ status: 'success', message: 'If that email is registered, a reset link was sent.' })
 }))

@@ -3,15 +3,20 @@ const nodemailer = require('nodemailer')
 const logger = require('./logger')
 
 let transporter = null
+let smtpVerified = false
 
 const hasSmtpConfig = () => Boolean(
   process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASS
 )
 
+/**
+ * Creates (or returns cached) nodemailer transporter.
+ * Uses connection pooling so subsequent sends reuse the TCP socket.
+ */
 const getTransporter = () => {
   if (transporter) return transporter
   if (!hasSmtpConfig()) {
-    logger.warn('Email transport is not configured; password reset links will not be emailed.')
+    logger.warn('SMTP not configured (EMAIL_HOST / EMAIL_USER / EMAIL_PASS missing). Password-reset emails will NOT be sent.')
     return null
   }
 
@@ -23,24 +28,51 @@ const getTransporter = () => {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
     },
-    // Timeouts to prevent hanging when SMTP is unreachable or slow
-    connectionTimeout: 10000,  // 10s to establish TCP connection
-    greetingTimeout:   10000,  // 10s for SMTP greeting
-    socketTimeout:     15000,  // 15s for socket inactivity
+    pool: true,                   // keep the connection alive for faster sends
+    maxConnections: 3,
+    connectionTimeout: 10_000,    // 10s to establish TCP connection
+    greetingTimeout:   10_000,    // 10s for SMTP greeting
+    socketTimeout:     15_000,    // 15s for socket inactivity
   })
 
   return transporter
 }
 
+/**
+ * Call once at server boot (best-effort). Logs success/failure but never throws.
+ * This catches bad credentials / unreachable SMTP early instead of at first reset request.
+ */
+exports.verifySmtpConnection = async () => {
+  const transport = getTransporter()
+  if (!transport) return false
+
+  try {
+    await transport.verify()
+    smtpVerified = true
+    logger.info(`SMTP connection verified (${process.env.EMAIL_HOST}:${process.env.EMAIL_PORT || 587})`)
+    return true
+  } catch (err) {
+    logger.error({ err }, `SMTP verification FAILED — password-reset emails will not work. Check EMAIL_HOST / EMAIL_USER / EMAIL_PASS.`)
+    return false
+  }
+}
+
+/**
+ * Sends the password-reset email.
+ * Now returns a result object the caller can inspect:
+ *   { sent: true }
+ *   { sent: false, skipped: true, reason: '...' }
+ *   { sent: false, error: '...' }
+ */
 exports.sendPasswordResetEmail = async (to, resetUrl) => {
   const transport = getTransporter()
   if (!transport) {
-    logger.warn({ to, resetUrl }, 'Password reset email skipped because SMTP settings are missing')
-    return { sent: false, skipped: true }
+    logger.warn({ to, resetUrl }, 'Password reset email skipped — SMTP not configured')
+    return { sent: false, skipped: true, reason: 'SMTP not configured' }
   }
 
   try {
-    await transport.sendMail({
+    const info = await transport.sendMail({
       from: process.env.EMAIL_FROM || 'noreply@buildledger.app',
       to,
       subject: 'BuildLedger — Reset your password',
@@ -64,10 +96,10 @@ exports.sendPasswordResetEmail = async (to, resetUrl) => {
       `,
     })
 
+    logger.info({ to, messageId: info.messageId }, 'Password reset email sent successfully')
     return { sent: true }
   } catch (err) {
-    // Log the error but do NOT throw — the route should still return 200
-    // to avoid revealing whether an email was actually sent (security)
+    // Log the full error so it's visible in server logs
     logger.error({ err, to }, 'Failed to send password reset email')
     return { sent: false, error: err.message }
   }
