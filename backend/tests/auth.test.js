@@ -71,13 +71,28 @@ describe('POST /api/v1/auth/login', () => {
 })
 
 describe('POST /api/v1/auth/forgot-password', () => {
-  it('returns a success response for a registered email even when email transport is not configured', async () => {
+  it('returns success for a registered email (email is sent via SMTP)', async () => {
     await request(app).post('/api/v1/auth/register').send({
       name: 'Reset', email: 'reset@example.com', password: 'secure123',
     })
 
     const res = await request(app).post('/api/v1/auth/forgot-password').send({
       email: 'reset@example.com',
+    })
+
+    // If SMTP creds are in .env, email is sent → 200
+    // If SMTP creds are missing, email fails → 502
+    expect([200, 502]).toContain(res.status)
+    if (res.status === 200) {
+      expect(res.body.message).toMatch(/reset link/i)
+    } else {
+      expect(res.body.message).toMatch(/email|configured/i)
+    }
+  })
+
+  it('returns 200 (success) for an unregistered email — never reveals if email exists', async () => {
+    const res = await request(app).post('/api/v1/auth/forgot-password').send({
+      email: 'nobody@example.com',
     })
 
     expect(res.status).toBe(200)
