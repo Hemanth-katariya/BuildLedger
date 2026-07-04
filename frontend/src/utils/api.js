@@ -35,7 +35,7 @@ export const authApi = {
   me:             ()               => api.get('/api/v1/auth/me'),
   updateMe:       (data)           => api.patch('/api/v1/auth/me', data),
   changePassword: (data)           => api.patch('/api/v1/auth/change-password', data),
-  forgotPassword: (email)          => api.post('/api/v1/auth/forgot-password', { email }),
+  forgotPassword: (email)          => api.post('/api/v1/auth/forgot-password', { email }, { timeout: 60000 }),
   resetPassword:  (token, password)=> api.post(`/api/v1/auth/reset-password/${token}`, { password }),
 }
 
