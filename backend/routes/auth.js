@@ -9,7 +9,7 @@ const { validate, registerSchema, loginSchema, changePasswordSchema } = require(
 const { sendPasswordResetEmail } = require('../utils/mailer')         
 
 const signToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' })
+  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '30d' })
 
 // POST /api/v1/auth/register
 router.post('/register', validate(registerSchema), catchAsync(async (req, res) => {
@@ -35,6 +35,13 @@ router.post('/login', validate(loginSchema), catchAsync(async (req, res) => {
 // GET /api/v1/auth/me
 router.get('/me', protect, (req, res) => {
   res.json({ status: 'success', user: req.user })
+})
+
+// POST /api/v1/auth/refresh-token
+// Silently issues a fresh 30-day token so active users never get logged out
+router.post('/refresh-token', protect, (req, res) => {
+  const freshToken = signToken(req.user._id)
+  res.json({ status: 'success', token: freshToken })
 })
 
 // PATCH /api/v1/auth/me
