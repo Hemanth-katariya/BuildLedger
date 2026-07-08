@@ -2,25 +2,26 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useParams, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { AuthProvider, useAuth } from './context/AuthContext'
-import { ProjectProvider } from './context/ProjectContext'
-import Sidebar from './components/layout/Sidebar'
-import Header from './components/layout/Header'
-import { Spinner } from './components/ui'
-import LandingPage from './pages/LandingPage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import ProjectsPage from './pages/ProjectsPage'
-import DashboardPage from './pages/DashboardPage'
-import ExpensesPage from './pages/ExpensesPage'
-import DocumentsPage from './pages/DocumentsPage'
-import VendorsPage from './pages/VendorsPage'
-import AnalyticsPage from './pages/AnalyticsPage'
-import SettingsPage from './pages/SettingsPage'
-import AdminPage from './pages/AdminPage'
-import ForgotPasswordPage from './pages/ForgotPasswordPage'
-import ResetPasswordPage from './pages/ResetPasswordPage'
-import { pageView } from './utils/analytics'
+import { AnimatePresence, motion } from 'framer-motion'
+import { AuthProvider, useAuth } from '@/context/AuthContext'
+import { ProjectProvider } from '@/context/ProjectContext'
+import Sidebar from '@/components/layout/Sidebar'
+import Header from '@/components/layout/Header'
+import { Spinner } from '@/components/ui'
+import LandingPage from '@/pages/LandingPage'
+import LoginPage from '@/pages/LoginPage'
+import RegisterPage from '@/pages/RegisterPage'
+import ProjectsPage from '@/pages/ProjectsPage'
+import DashboardPage from '@/pages/DashboardPage'
+import ExpensesPage from '@/pages/ExpensesPage'
+import DocumentsPage from '@/pages/DocumentsPage'
+import VendorsPage from '@/pages/VendorsPage'
+import AnalyticsPage from '@/pages/AnalyticsPage'
+import SettingsPage from '@/pages/SettingsPage'
+import AdminPage from '@/pages/AdminPage'
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
+import ResetPasswordPage from '@/pages/ResetPasswordPage'
+import { pageView } from '@/utils/analytics'
 
 function Analytics() {
   const location = useLocation()
@@ -31,20 +32,26 @@ function Analytics() {
 function RequireAuth({ children }) {
   const { user, loading } = useAuth()
   if (loading) return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh' }}>
-      <Spinner size={32} />
+    <div className="flex items-center justify-center h-screen bg-background">
+      <div className="flex flex-col items-center gap-3">
+        <Spinner size={32} />
+        <p className="text-sm text-text-tertiary animate-pulse-soft">Loading...</p>
+      </div>
     </div>
   )
   if (!user) return <Navigate to="/login" replace />
   return children
 }
 
-// ✅ NEW — blocks non-admins from /admin route
+// ✅ Blocks non-admins from /admin route
 function RequireAdmin({ children }) {
   const { user, loading } = useAuth()
   if (loading) return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh' }}>
-      <Spinner size={32} />
+    <div className="flex items-center justify-center h-screen bg-background">
+      <div className="flex flex-col items-center gap-3">
+        <Spinner size={32} />
+        <p className="text-sm text-text-tertiary animate-pulse-soft">Loading...</p>
+      </div>
     </div>
   )
   if (!user)          return <Navigate to="/login" replace />
@@ -55,15 +62,34 @@ function RequireAdmin({ children }) {
 function ProjectLayout() {
   const { projectId } = useParams()
   return (
-    <div style={{ display:'flex', minHeight:'100vh', background: 'var(--bg)' }}>
+    <div className="flex min-h-screen bg-background">
       <Sidebar projectId={projectId} />
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div className="flex-1 flex flex-col min-w-0">
         <Header projectId={projectId} />
-        <main style={{ flex: 1, overflow: 'auto', padding: '24px' }}>
-          <Outlet />
+        <main className="flex-1 overflow-auto p-6">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </div>
+  )
+}
+
+function PageTransition({ children }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      {children}
+    </motion.div>
   )
 }
 
@@ -75,30 +101,43 @@ export default function App() {
         <ProjectProvider>
           <Toaster
             position="top-right"
-            toastOptions={{ style:{ fontFamily:'var(--font)', fontSize:'14px', borderRadius:'8px' }, duration:3500 }}
+            toastOptions={{
+              style: {
+                fontFamily: 'var(--font-sans)',
+                fontSize: '14px',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--color-surface)',
+                color: 'var(--color-text-primary)',
+                border: '1px solid var(--color-border)',
+                boxShadow: 'var(--shadow-lg)',
+              },
+              duration: 3500,
+            }}
           />
-          <Routes>
-            <Route path="/"                      element={<LandingPage />} />
-            <Route path="/login"                 element={<LoginPage />} />
-            <Route path="/register"              element={<RegisterPage />} />
-            <Route path="/forgot-password"       element={<ForgotPasswordPage />} />
-            <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          <AnimatePresence mode="wait">
+            <Routes>
+              <Route path="/"                      element={<PageTransition><LandingPage /></PageTransition>} />
+              <Route path="/login"                 element={<PageTransition><LoginPage /></PageTransition>} />
+              <Route path="/register"              element={<PageTransition><RegisterPage /></PageTransition>} />
+              <Route path="/forgot-password"       element={<PageTransition><ForgotPasswordPage /></PageTransition>} />
+              <Route path="/reset-password/:token" element={<PageTransition><ResetPasswordPage /></PageTransition>} />
 
-            {/* ✅ Admin route — only accessible if isAdmin: true */}
-            <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
+              {/* Admin route — only accessible if isAdmin: true */}
+              <Route path="/admin" element={<RequireAdmin><PageTransition><AdminPage /></PageTransition></RequireAdmin>} />
 
-            <Route path="/projects" element={<RequireAuth><ProjectsPage /></RequireAuth>} />
-            <Route path="/projects/:projectId" element={<RequireAuth><ProjectLayout /></RequireAuth>}>
-              <Route index element={<Navigate to="dashboard" replace />} />
-              <Route path="dashboard"  element={<DashboardPage />} />
-              <Route path="expenses"   element={<ExpensesPage />} />
-              <Route path="documents"  element={<DocumentsPage />} />
-              <Route path="vendors"    element={<VendorsPage />} />
-              <Route path="analytics"  element={<AnalyticsPage />} />
-              <Route path="settings"   element={<SettingsPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="/projects" element={<RequireAuth><PageTransition><ProjectsPage /></PageTransition></RequireAuth>} />
+              <Route path="/projects/:projectId" element={<RequireAuth><ProjectLayout /></RequireAuth>}>
+                <Route index element={<Navigate to="dashboard" replace />} />
+                <Route path="dashboard"  element={<DashboardPage />} />
+                <Route path="expenses"   element={<ExpensesPage />} />
+                <Route path="documents"  element={<DocumentsPage />} />
+                <Route path="vendors"    element={<VendorsPage />} />
+                <Route path="analytics"  element={<AnalyticsPage />} />
+                <Route path="settings"   element={<SettingsPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AnimatePresence>
         </ProjectProvider>
       </AuthProvider>
     </BrowserRouter>

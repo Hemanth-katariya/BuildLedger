@@ -47,6 +47,9 @@ app.use(cors({
     // Allow requests with no origin (curl, Postman, direct browser URL, Render health checks)
     if (!origin) return cb(null, true)
     if (allowedOrigins.includes(origin)) return cb(null, true)
+    if (process.env.NODE_ENV !== 'production' && (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
+      return cb(null, true)
+    }
     cb(new Error(`CORS: origin ${origin} not allowed`))
   },
   credentials: true,

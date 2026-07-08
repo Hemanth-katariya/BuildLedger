@@ -1,14 +1,20 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { useProjects } from '../context/ProjectContext'
-import { Btn, Modal, Input, Select, Textarea, Badge, Spinner, Empty } from '../components/ui'
-import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES, CATEGORY_COLORS } from '../utils/helpers'
-import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X } from 'lucide-react'
-import { expensesApi } from '../utils/api'
+import { useProjects } from '@/context/ProjectContext'
+import {
+  Button, Input, Textarea, Badge, Spinner, Empty, SelectField,
+  Card, CardContent,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+} from '@/components/ui'
+import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES, CATEGORY_COLORS } from '@/utils/helpers'
+import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt } from 'lucide-react'
+import { expensesApi } from '@/utils/api'
 import toast from 'react-hot-toast'
-import { trackEvent } from '../utils/analytics'                              
+import { trackEvent } from '@/utils/analytics'
 
 const EMPTY_FORM = { personName: '', amount: '', category: 'Labor', date: '', notes: '', paymentMode: 'Cash', tags: '' }
+const CAT_BADGE = { Labor:'labor', Materials:'materials', Equipment:'equipment', Transport:'transport', Permits:'permits', Miscellaneous:'misc' }
 
 export default function ExpensesPage() {
   const { projectId } = useParams()
@@ -84,8 +90,6 @@ export default function ExpensesPage() {
       } else {
         await expensesApi.create(fd)
         toast.success('Expense added')
-        
-       
         trackEvent('add_expense', {
           category: form.category,
           payment_mode: form.paymentMode,
@@ -98,9 +102,7 @@ export default function ExpensesPage() {
     finally { setSaving(false) }
   }
 
-  const handleDeleteClick = (id) => {
-    setDeleteTargetId(id)
-  }
+  const handleDeleteClick = (id) => { setDeleteTargetId(id) }
 
   const handleDeleteConfirm = async () => {
     if (!deleteTargetId) return
@@ -111,10 +113,7 @@ export default function ExpensesPage() {
       trackEvent('delete_expense')
       fetchExpenses(page)
     } catch { toast.error('Failed to delete') }
-    finally {
-      setDeleting(null)
-      setDeleteTargetId(null)
-    }
+    finally { setDeleting(null); setDeleteTargetId(null) }
   }
 
   const handleExport = async () => {
@@ -122,165 +121,209 @@ export default function ExpensesPage() {
       const res = await expensesApi.export(projectId)
       const url = URL.createObjectURL(res.data)
       const a = document.createElement('a')
-      a.href = url
-      a.download = `expenses.csv`
-      a.click()
+      a.href = url; a.download = `expenses.csv`; a.click()
       URL.revokeObjectURL(url)
     } catch { toast.error('Export failed') }
   }
 
   const currency = currentProject?.currency || 'INR'
-  const grandTotal = expenses.reduce((s, e) => s + e.amount, 0)
+  const hasFilters = search || category || startDate || endDate
 
   return (
-    <div style={{ padding: '28px 32px' }}>
+    <div className="animate-fade-in">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22, flexWrap: 'wrap', gap: 12 }}>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
         <div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Expenses</h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-tertiary)', marginTop: 3 }}>
-            {total} entries · {formatCurrency(grandTotal, currency)} shown
+          <h1 className="text-[22px] font-bold tracking-tight text-text-primary">Expenses</h1>
+          <p className="text-sm text-text-tertiary mt-0.5">
+            {total} entries · {formatCurrency(expenses.reduce((s, e) => s + e.amount, 0), currency)} shown
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Btn variant="ghost" icon={<Download size={14} />} size="sm" onClick={handleExport}>Export CSV</Btn>
-          <Btn icon={<Plus size={14} />} size="sm" onClick={openAdd}>Add expense</Btn>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleExport}>
+            <Download size={14} /> Export CSV
+          </Button>
+          <Button size="sm" onClick={openAdd}>
+            <Plus size={14} /> Add expense
+          </Button>
         </div>
       </div>
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18, alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '1 1 200px' }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-          <input placeholder="Search vendor, notes…" value={search} onChange={e => setSearch(e.target.value)}
-            style={{ paddingLeft: 32, padding: '7px 10px 7px 32px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'var(--surface)', width: '100%', outline: 'none' }} />
-        </div>
-        <select value={category} onChange={e => setCategory(e.target.value)}
-          style={{ padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'var(--surface)' }}>
-          <option value="">All categories</option>
-          {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
-          style={{ padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'var(--surface)' }} />
-        <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
-          style={{ padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'var(--surface)' }} />
-        {(search || category || startDate || endDate) && (
-          <button onClick={() => { setSearch(''); setCategory(''); setStartDate(''); setEndDate('') }}
-            style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-            <X size={13} /> Clear
-          </button>
-        )}
-      </div>
+      <Card className="mb-5">
+        <CardContent className="p-3">
+          <div className="flex flex-wrap gap-2.5 items-center">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+              <input
+                placeholder="Search vendor, notes…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="w-full h-9 pl-9 pr-3 rounded-lg border border-border bg-background text-sm text-text-primary placeholder:text-text-tertiary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all"
+              />
+            </div>
+            <select
+              value={category}
+              onChange={e => setCategory(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-text-primary cursor-pointer outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent appearance-none transition-all"
+            >
+              <option value="">All categories</option>
+              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-text-primary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all" />
+            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-text-primary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all" />
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setCategory(''); setStartDate(''); setEndDate('') }}>
+                <X size={13} /> Clear
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Table */}
-      {loading
-        ? <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner /></div>
-        : expenses.length === 0
-          ? <Empty icon="🧾" title="No expenses found" subtitle="Add your first expense or adjust the filters."
-              action={<Btn onClick={openAdd} icon={<Plus size={14} />} size="sm">Add expense</Btn>} />
-          : (
-            <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr 110px 90px 90px 100px 72px', background: 'var(--surface-2)', borderBottom: '1px solid var(--border)', padding: '9px 16px' }}>
-                {['Date', 'Vendor / Person', 'Category', 'Mode', 'By', 'Amount', ''].map((h, i) => (
-                  <span key={i} style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{h}</span>
-                ))}
-              </div>
-              {expenses.map((e, i) => {
-                const col = CATEGORY_COLORS[e.category] || { color: 'var(--text-secondary)', bg: 'var(--surface-2)' }
-                return (
-                  <div key={e._id} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 110px 90px 90px 100px 72px', padding: '11px 16px', borderBottom: i < expenses.length - 1 ? '1px solid var(--border)' : 'none', alignItems: 'center' }}
-                    onMouseEnter={el => el.currentTarget.style.background = 'var(--surface-2)'}
-                    onMouseLeave={el => el.currentTarget.style.background = 'transparent'}>
-                    <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{formatDate(e.date)}</span>
-                    <div>
-                      <p style={{ fontSize: '14px', fontWeight: 500 }}>{e.personName}</p>
-                      {e.notes && <p style={{ fontSize: '12px', color: 'var(--text-tertiary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }}>{e.notes}</p>}
-                    </div>
-                    <Badge color={col.color} bg={col.bg}>{e.category}</Badge>
-                    <span style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>{e.paymentMode}</span>
-                    <span style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>{e.addedBy?.name?.split(' ')[0]}</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <span style={{ fontSize: '14px', fontWeight: 600 }}>{formatCurrency(e.amount, currency)}</span>
+      {loading ? (
+        <div className="flex justify-center py-16"><Spinner size={24} /></div>
+      ) : expenses.length === 0 ? (
+        <Empty
+          icon={Receipt}
+          title="No expenses found"
+          subtitle="Add your first expense or adjust the filters."
+          action={<Button size="sm" onClick={openAdd}><Plus size={14} /> Add expense</Button>}
+        />
+      ) : (
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-surface-2/50">
+                <TableHead className="w-[100px]">Date</TableHead>
+                <TableHead>Vendor / Person</TableHead>
+                <TableHead className="w-[110px]">Category</TableHead>
+                <TableHead className="w-[90px]">Mode</TableHead>
+                <TableHead className="w-[80px]">By</TableHead>
+                <TableHead className="w-[110px] text-right">Amount</TableHead>
+                <TableHead className="w-[70px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {expenses.map(e => (
+                <TableRow key={e._id}>
+                  <TableCell className="text-text-secondary text-[13px]">{formatDate(e.date)}</TableCell>
+                  <TableCell>
+                    <p className="text-sm font-medium text-text-primary">{e.personName}</p>
+                    {e.notes && <p className="text-xs text-text-tertiary truncate max-w-[240px]">{e.notes}</p>}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={CAT_BADGE[e.category] || 'secondary'}>{e.category}</Badge>
+                  </TableCell>
+                  <TableCell className="text-xs text-text-tertiary">{e.paymentMode}</TableCell>
+                  <TableCell className="text-xs text-text-tertiary">{e.addedBy?.name?.split(' ')[0]}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <span className="text-sm font-semibold text-text-primary">{formatCurrency(e.amount, currency)}</span>
                       {e.receipt?.url && (
                         <a href={e.receipt.url} target="_blank" rel="noopener noreferrer" title="View receipt">
-                          <ExternalLink size={12} color="var(--accent)" />
+                          <ExternalLink size={12} className="text-accent" />
                         </a>
                       )}
                     </div>
-                    <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                      <button onClick={() => openEdit(e)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-tertiary)', padding: 4 }}><Pencil size={13} /></button>
-                      <button onClick={() => handleDeleteClick(e._id)} disabled={deleting === e._id} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: 4 }}>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-1 justify-end">
+                      <button onClick={() => openEdit(e)} className="p-1.5 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-2 transition-colors bg-transparent border-none cursor-pointer">
+                        <Pencil size={13} />
+                      </button>
+                      <button onClick={() => handleDeleteClick(e._id)} disabled={deleting === e._id}
+                        className="p-1.5 rounded-md text-text-tertiary hover:text-danger hover:bg-danger-light transition-colors bg-transparent border-none cursor-pointer disabled:opacity-50">
                         {deleting === e._id ? <Spinner size={13} /> : <Trash2 size={13} />}
                       </button>
                     </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
 
       {/* Pagination */}
       {pages > 1 && (
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 20 }}>
+        <div className="flex gap-1.5 justify-center mt-5">
           {Array.from({ length: pages }, (_, i) => (
-            <button key={i} onClick={() => fetchExpenses(i + 1)}
-              style={{ width: 32, height: 32, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: page === i + 1 ? 'var(--accent)' : 'var(--surface)', color: page === i + 1 ? '#fff' : 'var(--text-primary)', cursor: 'pointer', fontSize: '13px', fontWeight: 500 }}>
+            <button
+              key={i}
+              onClick={() => fetchExpenses(i + 1)}
+              className={`w-8 h-8 rounded-lg text-sm font-medium transition-all cursor-pointer border ${
+                page === i + 1
+                  ? 'bg-accent text-white border-accent shadow-sm'
+                  : 'bg-surface text-text-primary border-border hover:bg-surface-2'
+              }`}
+            >
               {i + 1}
             </button>
           ))}
         </div>
       )}
 
-      {/* Delete confirmation modal */}
-      <Modal open={Boolean(deleteTargetId)} onClose={() => setDeleteTargetId(null)} title="Delete expense" width={420}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
-            This expense will be removed permanently. Continue?
-          </p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-            <Btn variant="ghost" type="button" onClick={() => setDeleteTargetId(null)}>Cancel</Btn>
-            <Btn variant="danger" type="button" loading={deleting === deleteTargetId} onClick={handleDeleteConfirm}>Delete</Btn>
-          </div>
-        </div>
-      </Modal>
+      {/* Delete Confirmation */}
+      <Dialog open={Boolean(deleteTargetId)} onOpenChange={() => setDeleteTargetId(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete expense</DialogTitle>
+            <DialogDescription>This expense will be removed permanently. Continue?</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setDeleteTargetId(null)}>Cancel</Button>
+            <Button variant="destructive" loading={deleting === deleteTargetId} onClick={handleDeleteConfirm}>Delete</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* Form modal */}
-      <Modal open={showForm} onClose={() => setShowForm(false)} title={editing ? 'Edit expense' : 'Add expense'} width={560}>
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Input label="Person / Vendor *" placeholder="Ramesh (Mason)" value={form.personName}
-              onChange={e => setForm(p => ({ ...p, personName: e.target.value }))} required />
-            <Input label="Amount *" type="number" placeholder="25000" value={form.amount}
-              onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} required min="0.01" step="0.01" />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
-            <Select label="Category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
-              {CATEGORIES.map(c => <option key={c}>{c}</option>)}
-            </Select>
-            <Select label="Payment mode" value={form.paymentMode} onChange={e => setForm(p => ({ ...p, paymentMode: e.target.value }))}>
-              {PAYMENT_MODES.map(m => <option key={m}>{m}</option>)}
-            </Select>
-            <Input label="Date *" type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} required />
-          </div>
-          <Textarea label="Notes (optional)" placeholder="Details about this payment…" value={form.notes}
-            onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
-          <Input label="Tags (comma-separated)" placeholder="sand, bricks, phase-1" value={form.tags}
-            onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} />
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>Receipt (optional)</label>
-            <input type="file" accept="image/*,.pdf" onChange={e => setReceipt(e.target.files[0])} style={{ fontSize: '13px', color: 'var(--text-secondary)' }} />
-            {editing?.receipt?.url && !receipt && (
-              <p style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginTop: 4 }}>
-                Existing: <a href={editing.receipt.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>View</a>
-              </p>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-            <Btn variant="ghost" type="button" onClick={() => setShowForm(false)}>Cancel</Btn>
-            <Btn type="submit" loading={saving}>{editing ? 'Save changes' : 'Add expense'}</Btn>
-          </div>
-        </form>
-      </Modal>
+      {/* Add/Edit Form */}
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Edit expense' : 'Add expense'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="Person / Vendor *" placeholder="Ramesh (Mason)" value={form.personName}
+                onChange={e => setForm(p => ({ ...p, personName: e.target.value }))} required />
+              <Input label="Amount *" type="number" placeholder="25000" value={form.amount}
+                onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} required min="0.01" step="0.01" />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <SelectField label="Category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
+                {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+              </SelectField>
+              <SelectField label="Payment mode" value={form.paymentMode} onChange={e => setForm(p => ({ ...p, paymentMode: e.target.value }))}>
+                {PAYMENT_MODES.map(m => <option key={m}>{m}</option>)}
+              </SelectField>
+              <Input label="Date *" type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} required />
+            </div>
+            <Textarea label="Notes (optional)" placeholder="Details about this payment…" value={form.notes}
+              onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
+            <Input label="Tags (comma-separated)" placeholder="sand, bricks, phase-1" value={form.tags}
+              onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} />
+            <div>
+              <label className="text-sm font-medium text-text-secondary block mb-1.5">Receipt (optional)</label>
+              <input type="file" accept="image/*,.pdf" onChange={e => setReceipt(e.target.files[0])}
+                className="text-sm text-text-secondary file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text-primary hover:file:bg-border file:cursor-pointer file:transition-colors" />
+              {editing?.receipt?.url && !receipt && (
+                <p className="text-xs text-text-tertiary mt-1.5">
+                  Existing: <a href={editing.receipt.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">View</a>
+                </p>
+              )}
+            </div>
+            <DialogFooter className="border-t border-border pt-4">
+              <Button variant="ghost" type="button" onClick={() => setShowForm(false)}>Cancel</Button>
+              <Button type="submit" loading={saving}>{editing ? 'Save changes' : 'Add expense'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

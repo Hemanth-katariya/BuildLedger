@@ -1,9 +1,9 @@
-// frontend/src/pages/ForgotPasswordPage.jsx
 import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { authApi } from '../utils/api'
-import { Input, Btn } from '../components/ui'
-import { HardHat, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react'
+import { authApi } from '@/utils/api'
+import { Input, Button, Card, CardContent } from '@/components/ui'
+import { HardHat, Mail, AlertCircle, CheckCircle, RefreshCw, ArrowLeft } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 
 const RESEND_COOLDOWN = 30 // seconds
 
@@ -54,101 +54,136 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)', padding:16 }}>
-      <div style={{ width:'100%', maxWidth:400 }}>
-
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-surface-2 p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-[420px]"
+      >
         {/* Logo */}
-        <div style={{ textAlign:'center', marginBottom:32 }}>
-          <div style={{ display:'inline-flex', alignItems:'center', justifyContent:'center', width:52, height:52, background:'var(--accent)', borderRadius:14, marginBottom:14 }}>
-            <HardHat size={26} color="#fff" />
+        <div className="flex flex-col items-center mb-8">
+          <div className="flex items-center justify-center w-13 h-13 bg-accent rounded-2xl mb-4 shadow-lg shadow-accent/20">
+            <HardHat size={26} className="text-white" />
           </div>
-          <h1 style={{ fontSize:'26px', fontWeight:700, letterSpacing:'-0.03em' }}>BuildLedger</h1>
-          <p style={{ color:'var(--text-secondary)', marginTop:6, fontSize:'14px' }}>Forgot your password?</p>
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">BuildLedger</h1>
+          <p className="text-text-secondary mt-1 text-sm">Forgot your password?</p>
         </div>
 
-        <div style={{ background:'var(--surface)', borderRadius:'var(--radius-lg)', border:'1px solid var(--border)', padding:'28px', boxShadow:'var(--shadow)' }}>
-          {sent ? (
-            // Success state
-            <div style={{ textAlign:'center' }}>
-              <div style={{ display:'flex', justifyContent:'center', marginBottom:'16px' }}>
-                <CheckCircle size={40} color="var(--green)" />
-              </div>
-              <p style={{ fontSize:'15px', fontWeight:600, marginBottom:8 }}>Check your inbox</p>
-              <p style={{ fontSize:'13px', color:'var(--text-secondary)', lineHeight:1.6 }}>
-                If <strong>{email}</strong> is registered, a reset link has been sent.
-                It expires in 1 hour.
-              </p>
-              <p style={{ fontSize:'13px', color:'var(--text-secondary)', marginTop:12 }}>
-                Did not receive it? Check your spam folder.
-              </p>
+        <Card>
+          <CardContent className="p-6 sm:p-8">
+            <AnimatePresence mode="wait">
+              {sent ? (
+                /* ── Success state ── */
+                <motion.div
+                  key="success"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.3 }}
+                  className="text-center"
+                >
+                  {/* Animated check icon */}
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 200, damping: 15, delay: 0.1 }}
+                    className="flex justify-center mb-5"
+                  >
+                    <div className="flex items-center justify-center w-16 h-16 rounded-full bg-success-light">
+                      <CheckCircle size={32} className="text-success" />
+                    </div>
+                  </motion.div>
 
-              {/* Resend button */}
-              <button
-                onClick={handleResend}
-                disabled={cooldown > 0 || loading}
-                style={{
-                  marginTop: 16,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 16px',
-                  fontSize: '13px',
-                  fontWeight: 500,
-                  fontFamily: 'var(--font)',
-                  color: cooldown > 0 ? 'var(--text-tertiary)' : 'var(--accent)',
-                  background: 'none',
-                  border: `1px solid ${cooldown > 0 ? 'var(--border)' : 'var(--accent)'}`,
-                  borderRadius: 'var(--radius-sm)',
-                  cursor: cooldown > 0 || loading ? 'not-allowed' : 'pointer',
-                  transition: 'all 0.2s',
-                  opacity: loading ? 0.6 : 1,
-                }}
+                  <p className="text-lg font-semibold text-text-primary mb-2">Check your inbox</p>
+                  <p className="text-sm text-text-secondary leading-relaxed">
+                    If <strong className="text-text-primary">{email}</strong> is registered, a reset link has been sent.
+                    It expires in 1 hour.
+                  </p>
+                  <p className="text-sm text-text-tertiary mt-3">
+                    Did not receive it? Check your spam folder.
+                  </p>
+
+                  {/* Resend button */}
+                  <Button
+                    variant={cooldown > 0 ? 'outline' : 'secondary'}
+                    size="sm"
+                    onClick={handleResend}
+                    disabled={cooldown > 0 || loading}
+                    className="mt-5 gap-2"
+                  >
+                    <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                    {loading ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend email'}
+                  </Button>
+
+                  {/* Error on resend failure */}
+                  {error && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex gap-2 items-start p-3 rounded-lg bg-danger-light text-danger text-sm border border-danger/20 mt-4 text-left"
+                    >
+                      <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                      <span>{error}</span>
+                    </motion.div>
+                  )}
+                </motion.div>
+              ) : (
+                /* ── Form state ── */
+                <motion.form
+                  key="form"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.3 }}
+                  onSubmit={handleSubmit}
+                  className="flex flex-col gap-5"
+                >
+                  <p className="text-sm text-text-secondary leading-relaxed">
+                    Enter your account email and we'll send you a link to reset your password.
+                  </p>
+
+                  <Input
+                    label="Email"
+                    type="email"
+                    icon={Mail}
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    required
+                  />
+
+                  {error && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex gap-2 items-start p-3 rounded-lg bg-danger-light text-danger text-sm border border-danger/20"
+                    >
+                      <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                      <span>{error}</span>
+                    </motion.div>
+                  )}
+
+                  <Button type="submit" loading={loading} size="lg" className="w-full mt-1">
+                    Send reset link
+                  </Button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+
+            {/* Back to login */}
+            <div className="text-center mt-6">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 text-sm text-accent font-semibold hover:underline transition-colors"
               >
-                <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
-                {loading ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend email'}
-              </button>
-
-              {/* Show error on resend failure */}
-              {error && (
-                <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)', marginTop: 14, textAlign: 'left' }}>
-                  <AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} />
-                  <span>{error}</span>
-                </div>
-              )}
+                <ArrowLeft size={14} />
+                Back to login
+              </Link>
             </div>
-          ) : (
-            // Form state
-            <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:16 }}>
-              <p style={{ fontSize:'13px', color:'var(--text-secondary)', marginBottom:4, lineHeight:1.6 }}>
-                Enter your account email and we will send you a link to reset your password.
-              </p>
-              <Input
-                label="Email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-              />
-              {error && (
-                <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}>
-                  <AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} />
-                  <span>{error}</span>
-                </div>
-              )}
-              <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>
-                Send reset link
-              </Btn>
-            </form>
-          )}
-
-          <p style={{ textAlign:'center', marginTop:18, fontSize:'13px', color:'var(--text-secondary)' }}>
-            <Link to="/login" style={{ color:'var(--accent)', fontWeight:500 }}>
-              Back to login
-            </Link>
-          </p>
-        </div>
-      </div>
+          </CardContent>
+        </Card>
+      </motion.div>
     </div>
   )
 }

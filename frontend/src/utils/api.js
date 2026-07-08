@@ -14,13 +14,17 @@ api.interceptors.request.use((config) => {
 })
 
 // ✅ FIXED: only redirect to login on 401 from protected routes,
-// never on the startup /me check (that would log out on Render cold start)
+// never on auth endpoints (/auth/*) or when already on login/register pages
 api.interceptors.response.use(
   (res) => res,
   (err) => {
     const is401       = err.response?.status === 401
-    const isStartupMe = err.config?.url?.includes('/auth/me') && !err.config?._isRetry
-    if (is401 && !isStartupMe) {
+    const isAuthRoute = err.config?.url?.includes('/auth/')
+    const isOnAuthPage = window.location.pathname === '/login' ||
+                         window.location.pathname === '/register' ||
+                         window.location.pathname.startsWith('/reset-password')
+
+    if (is401 && !isAuthRoute && !isOnAuthPage) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'

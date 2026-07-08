@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { Input, Btn } from '../components/ui'
-import { HardHat, AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
+import { User, Mail, Lock, Eye, EyeOff, HardHat, ArrowRight, Users, BarChart3, FileText } from 'lucide-react'
+import { Button, Input } from '@/components/ui'
+import authBg from '@/assets/images/auth-bg.png'
 
 export default function RegisterPage() {
   const { register } = useAuth()
@@ -12,45 +13,146 @@ export default function RegisterPage() {
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async e => {
     e.preventDefault()
-    setLoading(true); setError('')
+    setError('')
+    setLoading(true)
     try {
       await register(form.name, form.email, form.password)
       navigate('/projects')
     } catch (err) {
-      const errorMessage = err.response?.data?.message || err.message || 'Registration failed. Please try again.'
-      setError(errorMessage)
-      console.error('Registration error:', err)
-    } finally { setLoading(false) }
+      const msg = err.response?.data?.message ||
+                  err.response?.data?.error ||
+                  (!err.response ? 'Cannot connect to server. Ensure backend is running on port 5000.' : 'Registration failed')
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
-    <div style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)', padding:16 }}>
-      <div style={{ width:'100%', maxWidth:400 }}>
-        <div style={{ textAlign:'center', marginBottom:32 }}>
-          <div style={{ display:'inline-flex', alignItems:'center', justifyContent:'center', width:52, height:52, background:'var(--accent)', borderRadius:14, marginBottom:14 }}><HardHat size={26} color="#fff" /></div>
-          <h1 style={{ fontSize:'26px', fontWeight:700, letterSpacing:'-0.03em' }}>Create account</h1>
-          <p style={{ color:'var(--text-secondary)', marginTop:6, fontSize:'14px' }}>Start tracking your construction expenses</p>
+    <div className="min-h-screen flex">
+      {/* Left panel — brand showcase */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+        <img src={authBg} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-br from-sidebar/90 via-sidebar/80 to-sidebar/70" />
+
+        <div className="relative z-10 flex flex-col justify-between p-12 w-full">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="w-9 h-9 bg-accent rounded-xl flex items-center justify-center">
+              <HardHat size={20} className="text-white" />
+            </div>
+            <span className="text-xl font-bold text-white tracking-tight">BuildLedger</span>
+          </Link>
+
+          <div className="space-y-6">
+            <h2 className="text-4xl font-bold text-white leading-tight">
+              Join <span className="text-accent">500+ builders</span>{' '}
+              managing their projects
+            </h2>
+            <p className="text-lg text-white/60 max-w-md">
+              Create your free account and start tracking construction expenses in minutes.
+            </p>
+
+            <div className="space-y-3">
+              {[
+                { icon: Users, text: 'Collaborate with your team' },
+                { icon: BarChart3, text: 'Real-time budget analytics' },
+                { icon: FileText, text: 'Document management built-in' },
+              ].map((f, i) => (
+                <div key={i} className="flex items-center gap-3 text-white/60">
+                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+                    <f.icon size={16} className="text-accent" />
+                  </div>
+                  <span className="text-sm">{f.text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-sm text-white/30">
+            No credit card required · Free forever plan
+          </p>
         </div>
-        <div style={{ background:'var(--surface)', borderRadius:'var(--radius-lg)', border:'1px solid var(--border)', padding:'28px', boxShadow:'var(--shadow)' }}>
-          <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:16 }}>
-            <Input label="Full name" type="text" placeholder="Your Name" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
-            <Input label="Email" type="email" placeholder="abc@example.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required />
-            <div>
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
-                <label style={{ fontSize:'13px', fontWeight:500, color:'var(--text-secondary)' }}>Password</label>
-                <button type="button" onClick={() => setShowPassword(!showPassword)} style={{ background:'none', border:'none', cursor:'pointer', padding:0, display:'flex', alignItems:'center' }}>
-                  {showPassword ? <EyeOff size={16} color='var(--text-tertiary)' /> : <Eye size={16} color='var(--text-tertiary)' />}
+      </div>
+
+      {/* Right panel — register form */}
+      <div className="flex-1 flex items-center justify-center p-8 bg-background">
+        <div className="w-full max-w-md space-y-8">
+          {/* Mobile logo */}
+          <Link to="/" className="flex items-center gap-2.5 lg:hidden mb-8">
+            <div className="w-9 h-9 bg-accent rounded-xl flex items-center justify-center">
+              <HardHat size={20} className="text-white" />
+            </div>
+            <span className="text-xl font-bold text-text-primary">BuildLedger</span>
+          </Link>
+
+          <div>
+            <h1 className="text-3xl font-bold text-text-primary">Create your account</h1>
+            <p className="text-text-secondary mt-2">Start managing your construction projects</p>
+          </div>
+
+          {error && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-danger-light border border-danger/20 text-sm text-danger animate-slide-down">
+              <span className="shrink-0">⚠️</span> {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <Input
+              label="Full name"
+              type="text"
+              icon={User}
+              placeholder="John Doe"
+              value={form.name}
+              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              required
+              autoFocus
+            />
+
+            <Input
+              label="Email address"
+              type="email"
+              icon={Mail}
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+              required
+            />
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-text-secondary">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary pointer-events-none" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Min 6 characters"
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  required
+                  minLength={6}
+                  className="flex h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface pl-10 pr-10 py-2 text-sm text-text-primary placeholder:text-text-tertiary transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent hover:border-border-strong"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary transition-colors bg-transparent border-none cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <input type={showPassword ? 'text' : 'password'} placeholder="Min 6 characters" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required minLength={6} style={{ width:'100%', padding:'8px 10px', border:'1px solid var(--border)', borderRadius:'var(--radius-sm)', fontSize:'13px', fontFamily:'var(--font)', background:'var(--surface)', outline:'none', transition:'border-color 0.2s' }} onFocus={e => e.target.style.borderColor='var(--accent)'} onBlur={e => e.target.style.borderColor='var(--border)'} />
             </div>
-            {error && <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}><AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} /><span>{error}</span></div>}
-            <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>Create account</Btn>
+
+            <Button type="submit" loading={loading} className="w-full" size="lg">
+              Create account <ArrowRight size={16} />
+            </Button>
           </form>
-          <p style={{ textAlign:'center', marginTop:18, fontSize:'13px', color:'var(--text-secondary)' }}>
-            Already registered? <Link to="/login" style={{ color:'var(--accent)', fontWeight:500 }}>Sign in</Link>
+
+          <p className="text-center text-sm text-text-secondary">
+            Already have an account?{' '}
+            <Link to="/login" className="font-semibold text-accent hover:text-accent-dark transition-colors">
+              Sign in
+            </Link>
           </p>
         </div>
       </div>

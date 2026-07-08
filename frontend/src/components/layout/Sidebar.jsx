@@ -1,8 +1,8 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, Receipt, FolderOpen, Users, BarChart2, Settings, LogOut, HardHat, ShieldCheck } from 'lucide-react'
-import { useAuth } from '../../context/AuthContext'
-import { useProjects } from '../../context/ProjectContext'
-import { Avatar } from '../ui'
+import { useAuth } from '@/context/AuthContext'
+import { useProjects } from '@/context/ProjectContext'
+import { cn } from '@/lib/utils'
 
 const NAV = [
   { to: 'dashboard',  icon: LayoutDashboard, label: 'Dashboard' },
@@ -19,45 +19,52 @@ export default function Sidebar({ projectId }) {
   const navigate = useNavigate()
 
   return (
-    <aside style={{ width:240, flexShrink:0, background:'var(--sidebar-bg)', color: 'var(--sidebar-text)', display:'flex', flexDirection:'column', height:'100vh', position:'sticky', top:0, zIndex: 20 }}>
-      <div style={{ padding:'20px 24px', borderBottom:'1px solid rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ width:32, height:32, background:'var(--accent)', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center' }}>
-          <HardHat size={18} color="#fff" />
+    <aside className="w-60 shrink-0 bg-sidebar text-sidebar-foreground flex flex-col h-screen sticky top-0 z-20">
+      {/* Logo */}
+      <div className="px-6 py-5 border-b border-white/5 flex items-center gap-3">
+        <div className="w-8 h-8 bg-accent rounded-lg flex items-center justify-center">
+          <HardHat size={18} className="text-white" />
         </div>
-        <span style={{ fontWeight:700, fontSize:'18px', color: 'var(--sidebar-text-active)', letterSpacing:'-0.02em' }}>BuildLedger</span>
+        <span className="font-bold text-lg text-white tracking-tight">BuildLedger</span>
       </div>
 
-      <nav style={{ flex:1, padding:'24px 16px', overflowY:'auto' }}>
+      {/* Navigation */}
+      <nav className="flex-1 px-4 py-6 overflow-y-auto space-y-1">
         {NAV.map(({ to, icon: Icon, label }) => (
-          <NavLink key={to} to={projectId ? `/projects/${projectId}/${to}` : '/projects'}
-            style={({ isActive }) => ({ 
-              display:'flex', alignItems:'center', gap:12, padding:'10px 16px', borderRadius:'var(--radius-sm)', 
-              fontSize:'15px', fontWeight:500, 
-              color: isActive ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)', 
-              background: isActive ? 'var(--sidebar-hover)' : 'transparent', 
-              borderLeft: isActive ? '3px solid var(--accent)' : '3px solid transparent',
-              marginBottom: 4, transition:'all 0.2s', textDecoration:'none' 
-            })}>
-            <Icon size={18} color={label === 'Settings' ? undefined : 'inherit'} />
+          <NavLink
+            key={to}
+            to={projectId ? `/projects/${projectId}/${to}` : '/projects'}
+            className={({ isActive }) => cn(
+              'flex items-center gap-3 px-4 py-2.5 rounded-lg text-[15px] font-medium',
+              'transition-all duration-200 no-underline',
+              isActive
+                ? 'bg-sidebar-hover text-white border-l-2 border-accent'
+                : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-white border-l-2 border-transparent'
+            )}
+          >
+            <Icon size={18} />
             {label}
           </NavLink>
         ))}
       </nav>
 
-      <div style={{ padding:'16px 20px', borderTop:'1px solid rgba(255,255,255,0.05)' }}>
-        <button onClick={() => { logout(); navigate('/login') }}
-          style={{ display:'flex', alignItems:'center', gap:10, width:'100%', padding:'10px', borderRadius:'var(--radius-sm)', border:'none', background:'none', fontSize:'14px', color:'var(--sidebar-text)', cursor:'pointer', transition: 'background 0.2s' }}
-          onMouseEnter={e => { e.currentTarget.style.color = 'var(--red)'; e.currentTarget.style.background = 'var(--sidebar-hover)' }}
-          onMouseLeave={e => { e.currentTarget.style.color = 'var(--sidebar-text)'; e.currentTarget.style.background = 'transparent' }}>
-           {user?.isAdmin && (
-            <button
-              onClick={(e) => { e.stopPropagation(); navigate('/admin') }}
-              style={{ display:'flex', alignItems:'center', gap:10, width:'100%', padding:'10px', borderRadius:'var(--radius-sm)', border:'none', background:'none', fontSize:'14px', color:'var(--accent)', cursor:'pointer', marginBottom:4 }}
-            >
-              <ShieldCheck size={16} /> Admin panel
-            </button>
-          )}
-          <LogOut size={16} /> Sign out
+      {/* Bottom section */}
+      <div className="px-5 py-4 border-t border-white/5 space-y-1">
+        {user?.isAdmin && (
+          <button
+            onClick={() => navigate('/admin')}
+            className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm text-accent bg-transparent border-none cursor-pointer hover:bg-sidebar-hover transition-all duration-200"
+          >
+            <ShieldCheck size={16} />
+            Admin panel
+          </button>
+        )}
+        <button
+          onClick={() => { logout(); navigate('/login') }}
+          className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm text-sidebar-foreground bg-transparent border-none cursor-pointer hover:text-danger hover:bg-sidebar-hover transition-all duration-200"
+        >
+          <LogOut size={16} />
+          Sign out
         </button>
       </div>
     </aside>

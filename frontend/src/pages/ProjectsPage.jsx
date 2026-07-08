@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProjects } from '../context/ProjectContext'
-import { useAuth } from '../context/AuthContext'
-import { Card, Btn, Modal, Input, Spinner, Empty, Avatar } from '../components/ui'
-import { Plus, LogIn, HardHat, Users, LogOut } from 'lucide-react'
-import { formatCurrency } from '../utils/helpers'
+import { useProjects } from '@/context/ProjectContext'
+import { useAuth } from '@/context/AuthContext'
+import {
+  Button, Input, Spinner, Empty, SelectField,
+  Card, CardContent,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+  Avatar, AvatarFallback,
+  Progress,
+} from '@/components/ui'
+import { Plus, LogIn, HardHat, Users, LogOut, FolderPlus, MapPin } from 'lucide-react'
+import { formatCurrency } from '@/utils/helpers'
 import toast from 'react-hot-toast'
 
 export default function ProjectsPage() {
@@ -44,111 +50,182 @@ export default function ProjectsPage() {
     finally { setSaving(false) }
   }
 
+  const getBudgetColor = (spent, budget) => {
+    const pct = spent / budget
+    if (pct >= 0.9) return 'bg-danger'
+    if (pct >= 0.7) return 'bg-warning'
+    return 'bg-accent'
+  }
+
   return (
-    <div style={{ minHeight:'100vh', background:'var(--bg)' }}>
-      <div style={{ background:'var(--surface)', borderBottom:'1px solid var(--border)', padding:'14px 28px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-          <div style={{ width:32, height:32, background:'var(--accent)', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center' }}><HardHat size={17} color="#fff" /></div>
-          <span style={{ fontWeight:700, fontSize:'15px' }}>BuildLedger</span>
+    <div className="min-h-screen bg-background">
+      {/* Top bar */}
+      <header className="bg-surface/80 backdrop-blur-md border-b border-border sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 bg-accent rounded-lg flex items-center justify-center shadow-sm">
+              <HardHat size={17} className="text-white" />
+            </div>
+            <span className="font-bold text-[15px] text-text-primary">BuildLedger</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-text-secondary hidden sm:inline">Hi, {user?.name?.split(' ')[0]}</span>
+            <Avatar className="h-8 w-8">
+              <AvatarFallback name={user?.name} className="text-xs" />
+            </Avatar>
+            <button
+              onClick={() => { logout(); navigate('/login') }}
+              className="flex items-center gap-1.5 text-sm text-text-tertiary hover:text-danger transition-colors bg-transparent border-none cursor-pointer"
+            >
+              <LogOut size={14} /> Sign out
+            </button>
+          </div>
         </div>
-        <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-          <span style={{ fontSize:'13px', color:'var(--text-secondary)' }}>Hi, {user?.name?.split(' ')[0]}</span>
-          <button onClick={() => { logout(); navigate('/login') }} style={{ display:'flex', alignItems:'center', gap:5, border:'none', background:'none', fontSize:'13px', color:'var(--text-tertiary)', cursor:'pointer' }}>
-            <LogOut size={14} /> Sign out
-          </button>
-        </div>
-      </div>
+      </header>
 
-      <div style={{ maxWidth:900, margin:'0 auto', padding:'36px 24px' }}>
-        <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:28, flexWrap:'wrap', gap:12 }}>
+      {/* Main content */}
+      <div className="max-w-5xl mx-auto px-6 py-10">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
           <div>
-            <h1 style={{ fontSize:'24px', fontWeight:700, letterSpacing:'-0.02em' }}>Your projects</h1>
-            <p style={{ color:'var(--text-secondary)', marginTop:4, fontSize:'14px' }}>Select a project or start a new one</p>
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Your projects</h1>
+            <p className="text-sm text-text-secondary mt-1">Select a project or start a new one</p>
           </div>
-          <div style={{ display:'flex', gap:8 }}>
-            <Btn variant="ghost" icon={<LogIn size={15} />} onClick={() => setShowJoin(true)}>Join project</Btn>
-            <Btn icon={<Plus size={15} />} onClick={() => setShowCreate(true)}>New project</Btn>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setShowJoin(true)}>
+              <LogIn size={15} /> Join project
+            </Button>
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus size={15} /> New project
+            </Button>
           </div>
         </div>
 
-        {loadingProjects
-          ? <div style={{ display:'flex', justifyContent:'center', padding:60 }}><Spinner size={28} /></div>
-          : projects.length === 0
-            ? <Empty icon="🏗️" title="No projects yet" subtitle="Create your first construction project to start tracking expenses."
-                action={<Btn onClick={() => setShowCreate(true)} icon={<Plus size={15} />}>Create first project</Btn>} />
-            : (
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))', gap:16 }}>
-                {projects.map(p => (
-                  <Card key={p._id} onClick={() => { setCurrentProject(p); navigate(`/projects/${p._id}/dashboard`) }}>
-                    <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', marginBottom:14 }}>
-                      <div style={{ flex:1, minWidth:0 }}>
-                        <h2 style={{ fontSize:'15px', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{p.name}</h2>
-                        {p.location && <p style={{ fontSize:'12px', color:'var(--text-tertiary)', marginTop:2 }}>📍 {p.location}</p>}
+        {loadingProjects ? (
+          <div className="flex justify-center py-20">
+            <Spinner size={28} />
+          </div>
+        ) : projects.length === 0 ? (
+          <Empty
+            icon={FolderPlus}
+            title="No projects yet"
+            subtitle="Create your first construction project to start tracking expenses."
+            action={<Button onClick={() => setShowCreate(true)}><Plus size={15} /> Create first project</Button>}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {projects.map(p => {
+              const pct = p.budget > 0 ? Math.min(100, Math.round((p.totalSpent / p.budget) * 100)) : 0
+              return (
+                <Card
+                  key={p._id}
+                  hover
+                  className="cursor-pointer"
+                  onClick={() => { setCurrentProject(p); navigate(`/projects/${p._id}/dashboard`) }}
+                >
+                  <CardContent className="p-5">
+                    {/* Header */}
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex-1 min-w-0">
+                        <h2 className="text-[15px] font-semibold text-text-primary truncate">{p.name}</h2>
+                        {p.location && (
+                          <p className="text-xs text-text-tertiary mt-0.5 flex items-center gap-1">
+                            <MapPin size={10} /> {p.location}
+                          </p>
+                        )}
                       </div>
-                      <div style={{ flexShrink:0, display:'flex', marginLeft:8 }}>
-                        {p.members?.slice(0, 3).map((m, i) => (
-                          <div key={m._id} style={{ marginLeft:i>0?-8:0, zIndex:3-i }}><Avatar name={m.user?.name} size={26} /></div>
+                      <div className="flex -space-x-2 ml-3 shrink-0">
+                        {p.members?.slice(0, 3).map((m) => (
+                          <Avatar key={m._id} size="sm" className="ring-2 ring-surface">
+                            <AvatarFallback name={m.user?.name} className="text-[9px]" />
+                          </Avatar>
                         ))}
                       </div>
                     </div>
+
+                    {/* Budget bar */}
                     {p.budget > 0 && (
-                      <div style={{ marginBottom:12 }}>
-                        <div style={{ display:'flex', justifyContent:'space-between', fontSize:'12px', color:'var(--text-tertiary)', marginBottom:5 }}>
+                      <div className="mb-4">
+                        <div className="flex justify-between text-xs text-text-tertiary mb-1.5">
                           <span>Budget used</span>
-                          <span>{Math.min(100, Math.round((p.totalSpent / p.budget) * 100))}%</span>
+                          <span>{pct}%</span>
                         </div>
-                        <div style={{ height:5, background:'var(--surface-2)', borderRadius:10, overflow:'hidden' }}>
-                          <div style={{ height:'100%', borderRadius:10, width:`${Math.min(100,(p.totalSpent/p.budget)*100)}%`, background:p.totalSpent>p.budget*0.9?'var(--red)':p.totalSpent>p.budget*0.7?'var(--amber)':'var(--accent)' }} />
-                        </div>
+                        <Progress
+                          value={pct}
+                          className="h-1.5"
+                          indicatorClassName={getBudgetColor(p.totalSpent, p.budget)}
+                        />
                       </div>
                     )}
-                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+
+                    {/* Footer */}
+                    <div className="flex items-center justify-between">
                       <div>
-                        <p style={{ fontSize:'11px', color:'var(--text-tertiary)', marginBottom:1 }}>Total spent</p>
-                        <p style={{ fontSize:'16px', fontWeight:600 }}>{formatCurrency(p.totalSpent, p.currency)}</p>
+                        <p className="text-[11px] text-text-tertiary mb-0.5">Total spent</p>
+                        <p className="text-base font-semibold text-text-primary">{formatCurrency(p.totalSpent, p.currency)}</p>
                       </div>
-                      <p style={{ fontSize:'12px', color:'var(--text-tertiary)' }}>
-                        <Users size={11} style={{ marginRight:3, verticalAlign:'middle' }} />
-                        {p.members?.length} member{p.members?.length !== 1 ? 's' : ''}
+                      <p className="text-xs text-text-tertiary flex items-center gap-1">
+                        <Users size={11} /> {p.members?.length} member{p.members?.length !== 1 ? 's' : ''}
                       </p>
                     </div>
-                  </Card>
-                ))}
-              </div>
-            )}
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
       </div>
 
-      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create new project">
-        <form onSubmit={handleCreate} style={{ display:'flex', flexDirection:'column', gap:16 }}>
-          <Input label="Project name *" placeholder="My house construction" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
-          <Input label="Location" placeholder="Korba, CG" value={form.location} onChange={e => setForm(p => ({ ...p, location: e.target.value }))} />
-          <Input label="Description" placeholder="Optional notes" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
-            <Input label="Budget (optional)" type="number" placeholder="5000000" value={form.budget} onChange={e => setForm(p => ({ ...p, budget: e.target.value }))} min="0" />
-            <div style={{ display:'flex', flexDirection:'column', gap:5 }}>
-              <label style={{ fontSize:'13px', fontWeight:500, color:'var(--text-secondary)' }}>Currency</label>
-              <select value={form.currency} onChange={e => setForm(p => ({ ...p, currency: e.target.value }))} style={{ padding:'8px 12px', border:'1px solid var(--border)', borderRadius:'var(--radius-sm)', fontSize:'14px', background:'var(--surface)' }}>
-                <option value="INR">INR ₹</option><option value="USD">USD $</option><option value="EUR">EUR €</option>
-              </select>
+      {/* Create Dialog */}
+      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create new project</DialogTitle>
+            <DialogDescription>Set up your construction project details</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreate} className="space-y-4 mt-2">
+            <Input label="Project name *" placeholder="My house construction" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
+            <Input label="Location" placeholder="Korba, CG" value={form.location} onChange={e => setForm(p => ({ ...p, location: e.target.value }))} />
+            <Input label="Description" placeholder="Optional notes" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="Budget (optional)" type="number" placeholder="5000000" value={form.budget} onChange={e => setForm(p => ({ ...p, budget: e.target.value }))} min="0" />
+              <SelectField label="Currency" value={form.currency} onChange={e => setForm(p => ({ ...p, currency: e.target.value }))}>
+                <option value="INR">INR ₹</option>
+                <option value="USD">USD $</option>
+                <option value="EUR">EUR €</option>
+              </SelectField>
             </div>
-          </div>
-          <div style={{ display:'flex', gap:10, justifyContent:'flex-end', marginTop:4 }}>
-            <Btn variant="ghost" type="button" onClick={() => setShowCreate(false)}>Cancel</Btn>
-            <Btn type="submit" loading={saving}>Create project</Btn>
-          </div>
-        </form>
-      </Modal>
+            <DialogFooter>
+              <Button variant="ghost" type="button" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="submit" loading={saving}>Create project</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-      <Modal open={showJoin} onClose={() => setShowJoin(false)} title="Join a project">
-        <form onSubmit={handleJoin} style={{ display:'flex', flexDirection:'column', gap:16 }}>
-          <p style={{ fontSize:'13px', color:'var(--text-secondary)' }}>Ask the project owner for an 8-character invite code.</p>
-          <Input label="Invite code" placeholder="e.g. AB12CD34" value={inviteCode} onChange={e => setInviteCode(e.target.value.toUpperCase())} maxLength={8} required />
-          <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
-            <Btn variant="ghost" type="button" onClick={() => setShowJoin(false)}>Cancel</Btn>
-            <Btn type="submit" loading={saving}>Join</Btn>
-          </div>
-        </form>
-      </Modal>
+      {/* Join Dialog */}
+      <Dialog open={showJoin} onOpenChange={setShowJoin}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Join a project</DialogTitle>
+            <DialogDescription>Ask the project owner for an 8-character invite code.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleJoin} className="space-y-4 mt-2">
+            <Input
+              label="Invite code"
+              placeholder="e.g. AB12CD34"
+              value={inviteCode}
+              onChange={e => setInviteCode(e.target.value.toUpperCase())}
+              maxLength={8}
+              required
+              className="font-mono text-center tracking-widest text-lg"
+            />
+            <DialogFooter>
+              <Button variant="ghost" type="button" onClick={() => setShowJoin(false)}>Cancel</Button>
+              <Button type="submit" loading={saving}>Join</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

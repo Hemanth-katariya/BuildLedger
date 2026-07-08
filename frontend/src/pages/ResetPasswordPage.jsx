@@ -1,9 +1,9 @@
-// frontend/src/pages/ResetPasswordPage.jsx
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { authApi } from '../utils/api'
-import { Input, Btn } from '../components/ui'
-import { HardHat, AlertCircle } from 'lucide-react'
+import { authApi } from '@/utils/api'
+import { Input, Button, Card, CardContent } from '@/components/ui'
+import { HardHat, Lock, AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { motion } from 'framer-motion'
 
 export default function ResetPasswordPage() {
   const { token }             = useParams()
@@ -12,6 +12,7 @@ export default function ResetPasswordPage() {
   const [confirm,   setConfirm]   = useState('')
   const [loading,   setLoading]   = useState(false)
   const [error,     setError]     = useState('')
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -33,48 +34,86 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div style={{ minHeight:'100vh', display:'flex', alignItems:'center', justifyContent:'center', background:'var(--bg)', padding:16 }}>
-      <div style={{ width:'100%', maxWidth:400 }}>
-
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-surface-2 p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-[420px]"
+      >
         {/* Logo */}
-        <div style={{ textAlign:'center', marginBottom:32 }}>
-          <div style={{ display:'inline-flex', alignItems:'center', justifyContent:'center', width:52, height:52, background:'var(--accent)', borderRadius:14, marginBottom:14 }}>
-            <HardHat size={26} color="#fff" />
+        <div className="flex flex-col items-center mb-8">
+          <div className="flex items-center justify-center w-13 h-13 bg-accent rounded-2xl mb-4 shadow-lg shadow-accent/20">
+            <HardHat size={26} className="text-white" />
           </div>
-          <h1 style={{ fontSize:'26px', fontWeight:700, letterSpacing:'-0.03em' }}>BuildLedger</h1>
-          <p style={{ color:'var(--text-secondary)', marginTop:6, fontSize:'14px' }}>Set a new password</p>
+          <h1 className="text-2xl font-bold tracking-tight text-text-primary">BuildLedger</h1>
+          <p className="text-text-secondary mt-1 text-sm">Set a new password</p>
         </div>
 
-        <div style={{ background:'var(--surface)', borderRadius:'var(--radius-lg)', border:'1px solid var(--border)', padding:'28px', boxShadow:'var(--shadow)' }}>
-          <form onSubmit={handleSubmit} style={{ display:'flex', flexDirection:'column', gap:16 }}>
-            <Input
-              label="New password"
-              type="password"
-              placeholder="At least 6 characters"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-            />
-            <Input
-              label="Confirm new password"
-              type="password"
-              placeholder="Repeat the password"
-              value={confirm}
-              onChange={e => setConfirm(e.target.value)}
-              required
-            />
-            {error && (
-              <div style={{ fontSize:'13px', color:'var(--red)', background:'var(--red-bg)', padding:'12px', borderRadius:'var(--radius-sm)', display:'flex', gap:'8px', alignItems:'flex-start', border:'1px solid var(--red)' }}>
-                <AlertCircle size={16} style={{ marginTop:'2px', flexShrink:0 }} />
-                <span>{error}</span>
+        <Card>
+          <CardContent className="p-6 sm:p-8">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+              {/* New password */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-text-secondary">New password</label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-text-tertiary hover:text-text-secondary transition-colors p-1 rounded"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary pointer-events-none" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="At least 6 characters"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                    className="flex h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface pl-10 pr-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent hover:border-border-strong"
+                  />
+                </div>
               </div>
-            )}
-            <Btn type="submit" loading={loading} size="lg" style={{ width:'100%', justifyContent:'center', marginTop:4 }}>
-              Set new password
-            </Btn>
-          </form>
-        </div>
-      </div>
+
+              {/* Confirm password */}
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-text-secondary">Confirm new password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary pointer-events-none" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Repeat the password"
+                    value={confirm}
+                    onChange={e => setConfirm(e.target.value)}
+                    required
+                    className="flex h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface pl-10 pr-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent hover:border-border-strong"
+                  />
+                </div>
+              </div>
+
+              {/* Error */}
+              {error && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex gap-2 items-start p-3 rounded-lg bg-danger-light text-danger text-sm border border-danger/20"
+                >
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  <span>{error}</span>
+                </motion.div>
+              )}
+
+              {/* Submit */}
+              <Button type="submit" loading={loading} size="lg" className="w-full mt-1">
+                Set new password
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </motion.div>
     </div>
   )
 }
