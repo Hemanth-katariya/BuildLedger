@@ -9,12 +9,14 @@ import {
   Avatar, AvatarFallback,
   Progress,
 } from '@/components/ui'
-import { Plus, LogIn, HardHat, Users, LogOut, FolderPlus, MapPin } from 'lucide-react'
+import { Plus, LogIn, HardHat, Users, LogOut, FolderPlus, MapPin, User, ArchiveRestore, Archive } from 'lucide-react'
 import { formatCurrency } from '@/utils/helpers'
 import toast from 'react-hot-toast'
+import Sidebar from '@/components/layout/Sidebar'
+import SignOutConfirmModal from '@/components/auth/SignOutConfirmModal'
 
 export default function ProjectsPage() {
-  const { projects, fetchProjects, createProject, joinProject, loadingProjects, setCurrentProject } = useProjects()
+  const { projects, fetchProjects, createProject, joinProject, unarchiveProject, loadingProjects, setCurrentProject } = useProjects()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [showCreate, setShowCreate] = useState(false)
@@ -22,8 +24,13 @@ export default function ProjectsPage() {
   const [form, setForm] = useState({ name: '', description: '', location: '', budget: '', currency: 'INR' })
   const [inviteCode, setInviteCode] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
+  const [viewArchived, setViewArchived] = useState(false)
+  const [unarchivingId, setUnarchivingId] = useState(null)
 
-  useEffect(() => { fetchProjects() }, [])
+  useEffect(() => {
+    fetchProjects(viewArchived ? { archivedOnly: 'true' } : undefined)
+  }, [viewArchived, fetchProjects])
 
   const handleCreate = async (e) => {
     e.preventDefault(); setSaving(true)
@@ -58,45 +65,64 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Top bar */}
-      <header className="bg-surface/80 backdrop-blur-md border-b border-border sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-accent rounded-lg flex items-center justify-center shadow-sm">
-              <HardHat size={17} className="text-white" />
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top bar */}
+        <header className="bg-surface/80 backdrop-blur-md border-b border-border sticky top-0 z-10">
+          <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="font-bold text-base text-white">Projects Directory</span>
             </div>
-            <span className="font-bold text-[15px] text-text-primary">BuildLedger</span>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 select-none">
+                <Avatar className="h-7 w-7">
+                  <AvatarFallback name={user?.name} className="text-xs bg-accent text-black font-bold" />
+                </Avatar>
+                <span className="text-sm font-medium text-white hidden sm:inline">{user?.name}</span>
+              </div>
+              <button
+                onClick={() => setConfirmSignOut(true)}
+                className="flex items-center gap-1.5 text-sm text-text-tertiary hover:text-danger transition-colors bg-transparent border-none cursor-pointer"
+              >
+                <LogOut size={16} /> <span className="hidden sm:inline">Sign out</span>
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-text-secondary hidden sm:inline">Hi, {user?.name?.split(' ')[0]}</span>
-            <Avatar className="h-8 w-8">
-              <AvatarFallback name={user?.name} className="text-xs" />
-            </Avatar>
-            <button
-              onClick={() => { logout(); navigate('/login') }}
-              className="flex items-center gap-1.5 text-sm text-text-tertiary hover:text-danger transition-colors bg-transparent border-none cursor-pointer"
-            >
-              <LogOut size={14} /> Sign out
-            </button>
-          </div>
-        </div>
-      </header>
+        </header>
 
       {/* Main content */}
       <div className="max-w-5xl mx-auto px-6 py-10">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Your projects</h1>
-            <p className="text-sm text-text-secondary mt-1">Select a project or start a new one</p>
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">
+              {viewArchived ? 'Archived Projects' : 'Your Projects'}
+            </h1>
+            <p className="text-sm text-text-secondary mt-1">
+              {viewArchived
+                ? 'Archived projects can be restored at any time'
+                : 'Select a project or start a new construction ledger'}
+            </p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setShowJoin(true)}>
-              <LogIn size={15} /> Join project
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={viewArchived ? 'primary' : 'outline'}
+              onClick={() => setViewArchived(!viewArchived)}
+              className="text-xs"
+            >
+              <Archive size={14} className="mr-1.5" />
+              {viewArchived ? 'View Active Projects' : 'View Archived'}
             </Button>
-            <Button onClick={() => setShowCreate(true)}>
-              <Plus size={15} /> New project
-            </Button>
+            {!viewArchived && (
+              <>
+                <Button variant="outline" onClick={() => setShowJoin(true)}>
+                  <LogIn size={15} /> Join project
+                </Button>
+                <Button onClick={() => setShowCreate(true)}>
+                  <Plus size={15} /> New project
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -163,9 +189,30 @@ export default function ProjectsPage() {
                         <p className="text-[11px] text-text-tertiary mb-0.5">Total spent</p>
                         <p className="text-base font-semibold text-text-primary">{formatCurrency(p.totalSpent, p.currency)}</p>
                       </div>
-                      <p className="text-xs text-text-tertiary flex items-center gap-1">
-                        <Users size={11} /> {p.members?.length} member{p.members?.length !== 1 ? 's' : ''}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        {(viewArchived || p.isArchived) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setUnarchivingId(p._id)
+                              unarchiveProject(p._id, viewArchived ? { archivedOnly: 'true' } : undefined).then(() => {
+                                toast.success('Project unarchived successfully')
+                                setUnarchivingId(null)
+                              })
+                            }}
+                            loading={unarchivingId === p._id}
+                            className="text-xs border-accent text-accent hover:bg-accent/10"
+                          >
+                            <ArchiveRestore size={13} className="mr-1" />
+                            Unarchive
+                          </Button>
+                        )}
+                        <p className="text-xs text-text-tertiary flex items-center gap-1">
+                          <Users size={11} /> {p.members?.length} member{p.members?.length !== 1 ? 's' : ''}
+                        </p>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -226,6 +273,13 @@ export default function ProjectsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <SignOutConfirmModal
+        isOpen={confirmSignOut}
+        onClose={() => setConfirmSignOut(false)}
+        onConfirm={() => { logout(); navigate('/login') }}
+      />
+      </div>
     </div>
   )
 }

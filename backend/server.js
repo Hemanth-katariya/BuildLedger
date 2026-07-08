@@ -62,25 +62,27 @@ app.use(express.json({ limit: '10mb' }))
 app.use(pinoHttp({ logger, autoLogging: process.env.NODE_ENV !== 'test' }))
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
+const isProd = process.env.NODE_ENV === 'production'
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: 200,
+  windowMs: 15 * 60 * 1000, max: isProd ? 200 : 5000,
   standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many requests, please try again later.' },
 })
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: 20,
+  windowMs: 15 * 60 * 1000, max: isProd ? 20 : 5000,
   standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many auth attempts, please try again later.' },
 })
-// ✅ NEW — stricter limit just for password reset emails (5 per hour)
+// ✅ NEW — stricter limit just for password reset emails (5 per hour in prod, 100 in dev)
 const resetLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: 5,
+  windowMs: 60 * 60 * 1000, max: isProd ? 5 : 100,
   standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many reset requests. Try again in 1 hour.' },
 })
 
 app.use('/api/v1', limiter)
-app.use('/api/v1/auth', authLimiter)
+app.use('/api/v1/auth/login', authLimiter)
+app.use('/api/v1/auth/register', authLimiter)
 app.use('/api/v1/auth/forgot-password', resetLimiter)                  // ✅ NEW
 
 // ── Routes ────────────────────────────────────────────────────────────────────

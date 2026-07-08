@@ -10,10 +10,10 @@ export function ProjectProvider({ children }) {
   const [currentProject, setCurrentProject] = useState(null)
   const [loadingProjects, setLoadingProjects] = useState(false)
 
-  const fetchProjects = useCallback(async () => {
+  const fetchProjects = useCallback(async (params) => {
     setLoadingProjects(true)
     try {
-      const res = await projectsApi.list()
+      const res = await projectsApi.list(params)
       setProjects(res.data.projects)
       return res.data.projects
     } finally {
@@ -48,11 +48,20 @@ export function ProjectProvider({ children }) {
     return res.data.project
   }
 
+  const unarchiveProject = async (id, params) => {
+    await projectsApi.unarchive(id)
+    if (params) {
+      await fetchProjects(params)
+    } else {
+      setProjects(prev => prev.filter(p => p._id !== id))
+    }
+  }
+
   return (
     <ProjectContext.Provider value={{
       projects, currentProject, loadingProjects,
       fetchProjects, fetchProject, createProject, updateProject, joinProject,
-      setCurrentProject,
+      unarchiveProject, setCurrentProject,
     }}>
       {children}
     </ProjectContext.Provider>

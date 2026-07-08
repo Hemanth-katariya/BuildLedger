@@ -58,6 +58,13 @@ router.patch('/me', protect, catchAsync(async (req, res) => {
   res.json({ status: 'success', user })
 }))
 
+// DELETE /api/v1/auth/me
+router.delete('/me', protect, catchAsync(async (req, res) => {
+  await User.findByIdAndDelete(req.user._id)
+  res.json({ status: 'success', message: 'Account deleted successfully' })
+}))
+
+
 // PATCH /api/v1/auth/change-password
 router.patch('/change-password', protect, validate(changePasswordSchema), catchAsync(async (req, res) => {
   const { currentPassword, newPassword } = req.body

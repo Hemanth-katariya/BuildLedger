@@ -21,9 +21,14 @@ export default function LoginPage() {
       await login(form.email, form.password)
       navigate('/projects')
     } catch (err) {
+      const isProxyOrOfflineError = !err.response ||
+        err.response?.status >= 500 ||
+        typeof err.response?.data === 'string'
       const msg = err.response?.data?.message ||
                   err.response?.data?.error ||
-                  (!err.response ? 'Cannot connect to server. Ensure backend is running on port 5000.' : 'Login failed')
+                  (isProxyOrOfflineError
+                    ? 'Cannot connect to backend server on port 5000. Please start the backend server.'
+                    : 'Login failed')
       setError(msg)
     } finally {
       setLoading(false)
@@ -31,123 +36,131 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left panel — brand showcase (hidden on mobile) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
-        <img src={authBg} alt="" className="absolute inset-0 w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-br from-sidebar/90 via-sidebar/80 to-sidebar/70" />
+    <div className="min-h-screen flex bg-background text-text-primary selection:bg-accent selection:text-black">
+      {/* Left panel — Brand showcase */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden border-r border-white/10">
+        <img src={authBg} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
+        <div className="absolute inset-0 bg-gradient-to-br from-background via-background/90 to-surface/80" />
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 bg-accent rounded-xl flex items-center justify-center">
-              <HardHat size={20} className="text-white" />
+          <Link to="/" className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-accent rounded-xl flex items-center justify-center shadow-glow">
+              <HardHat size={22} className="text-black stroke-[2.5]" />
             </div>
-            <span className="text-xl font-bold text-white tracking-tight">BuildLedger</span>
+            <div className="flex flex-col">
+              <span className="text-xl font-bold tracking-tight text-white">BuildLedger</span>
+              <span className="text-[10px] uppercase tracking-widest text-text-tertiary font-mono -mt-1">Construction OS</span>
+            </div>
           </Link>
 
-          <div className="space-y-6">
-            <h2 className="text-4xl font-bold text-white leading-tight">
-              Track every expense.{' '}
-              <span className="text-accent">Stay on budget.</span>
+          <div className="space-y-6 max-w-lg">
+            <h2 className="text-4xl font-extrabold text-white leading-tight">
+              Manage construction costs with <span className="gradient-text">precision</span>.
             </h2>
-            <p className="text-lg text-white/60 max-w-md">
-              The smartest way to manage construction costs with AI-powered receipt parsing.
+            <p className="text-base text-text-secondary leading-relaxed">
+              Track budgets, parse vendor invoices automatically with AI, and keep your site expenses audit-ready.
             </p>
 
-            <div className="glass-dark rounded-xl p-5 max-w-xs border border-white/10">
-              <p className="text-xs text-white/50 font-medium uppercase tracking-wider mb-1">Total Tracked</p>
-              <p className="text-3xl font-bold text-accent">₹50 Cr+</p>
-              <p className="text-sm text-white/40 mt-1">across 500+ projects</p>
+            <div className="bg-surface/80 rounded-2xl p-6 border border-white/10 backdrop-blur-md max-w-sm shadow-xl">
+              <p className="text-xs text-text-tertiary font-mono uppercase tracking-wider mb-1">Total Tracked Across India</p>
+              <p className="text-3xl font-extrabold text-accent">₹50 Cr+</p>
+              <p className="text-xs text-text-secondary mt-1">Across 500+ commercial & residential sites</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-8 border-t border-white/10 pt-6">
             {[
-              { icon: Zap, text: 'AI Powered' },
-              { icon: Shield, text: 'Secure' },
-              { icon: BarChart3, text: 'Analytics' },
+              { icon: Zap, text: 'AI Receipt Parsing' },
+              { icon: Shield, text: 'Bank-Grade Security' },
+              { icon: BarChart3, text: 'Real-Time Budget Alerts' },
             ].map((f, i) => (
-              <div key={i} className="flex items-center gap-2 text-sm text-white/50">
-                <f.icon size={14} /> {f.text}
+              <div key={i} className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
+                <f.icon size={15} className="text-accent" />
+                <span>{f.text}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Right panel — login form */}
-      <div className="flex-1 flex items-center justify-center p-8 bg-background">
-        <div className="w-full max-w-md space-y-8">
+      {/* Right panel — Login Form */}
+      <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-md space-y-8 bg-surface border border-white/10 rounded-2xl p-8 sm:p-10 shadow-2xl">
           {/* Mobile logo */}
-          <Link to="/" className="flex items-center gap-2.5 lg:hidden mb-8">
-            <div className="w-9 h-9 bg-accent rounded-xl flex items-center justify-center">
-              <HardHat size={20} className="text-white" />
+          <Link to="/" className="flex items-center gap-3 lg:hidden">
+            <div className="w-10 h-10 bg-accent rounded-xl flex items-center justify-center">
+              <HardHat size={22} className="text-black stroke-[2.5]" />
             </div>
-            <span className="text-xl font-bold text-text-primary">BuildLedger</span>
+            <span className="text-xl font-bold text-white">BuildLedger</span>
           </Link>
 
-          <div>
-            <h1 className="text-3xl font-bold text-text-primary">Welcome back</h1>
-            <p className="text-text-secondary mt-2">Sign in to your account to continue</p>
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Welcome back</h1>
+            <p className="text-sm text-text-secondary">Sign in to your BuildLedger account</p>
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-danger-light border border-danger/20 text-sm text-danger animate-slide-down">
-              <span className="shrink-0">⚠️</span> {error}
+            <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-danger/10 border border-danger/30 text-sm font-medium text-danger">
+              <span className="shrink-0">⚠️</span>
+              <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <Input
-              label="Email address"
+              label="Email Address"
               type="email"
               icon={Mail}
-              placeholder="you@example.com"
+              placeholder="engineer@company.in"
               value={form.email}
               onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
               required
               autoFocus
             />
 
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium text-text-secondary">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary pointer-events-none" />
+            <div className="space-y-2 w-full">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-semibold text-text-primary">Password</label>
+                <Link to="/forgot-password" className="text-xs font-medium text-accent hover:text-accent-dark transition-colors">
+                  Forgot password?
+                </Link>
+              </div>
+
+              <div className="relative flex items-center w-full">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-text-tertiary pointer-events-none z-10">
+                  <Lock className="h-4 w-4" />
+                </div>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   value={form.password}
                   onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                   required
-                  className="flex h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface pl-10 pr-10 py-2 text-sm text-text-primary placeholder:text-text-tertiary transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent hover:border-border-strong"
+                  className="flex h-11 w-full rounded-xl border border-border bg-surface pl-11 pr-11 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent hover:border-border-strong"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary transition-colors bg-transparent border-none cursor-pointer"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-white transition-colors bg-transparent border-none cursor-pointer p-1"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-end">
-              <Link to="/forgot-password" className="text-sm font-medium text-accent hover:text-accent-dark transition-colors">
-                Forgot password?
-              </Link>
-            </div>
-
-            <Button type="submit" loading={loading} className="w-full" size="lg">
-              Sign in <ArrowRight size={16} />
+            <Button type="submit" loading={loading} className="w-full bg-accent hover:bg-accent-dark text-black font-bold h-11 shadow-glow text-base mt-2">
+              Sign In <ArrowRight size={16} className="ml-2" />
             </Button>
           </form>
 
-          <p className="text-center text-sm text-text-secondary">
-            Don&apos;t have an account?{' '}
-            <Link to="/register" className="font-semibold text-accent hover:text-accent-dark transition-colors">
-              Create one
-            </Link>
-          </p>
+          <div className="border-t border-white/10 pt-6 text-center">
+            <p className="text-sm text-text-secondary">
+              Don&apos;t have an account?{' '}
+              <Link to="/register" className="font-semibold text-accent hover:underline">
+                Create Account
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>

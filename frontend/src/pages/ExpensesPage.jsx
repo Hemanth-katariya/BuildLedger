@@ -26,8 +26,7 @@ export default function ExpensesPage() {
   const [pages, setPages] = useState(1)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [filterDate, setFilterDate] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -42,8 +41,10 @@ export default function ExpensesPage() {
       const params = { projectId, page: p, limit: 20 }
       if (search) params.search = search
       if (category) params.category = category
-      if (startDate) params.startDate = startDate
-      if (endDate) params.endDate = endDate
+      if (filterDate) {
+        params.startDate = filterDate
+        params.endDate = filterDate
+      }
       const res = await expensesApi.list(params)
       setExpenses(res.data.expenses)
       setTotal(res.data.total)
@@ -51,7 +52,7 @@ export default function ExpensesPage() {
       setPage(p)
     } catch { toast.error('Failed to load expenses') }
     finally { setLoading(false) }
-  }, [projectId, search, category, startDate, endDate])
+  }, [projectId, search, category, filterDate])
 
   useEffect(() => { fetchExpenses(1) }, [fetchExpenses])
 
@@ -127,7 +128,7 @@ export default function ExpensesPage() {
   }
 
   const currency = currentProject?.currency || 'INR'
-  const hasFilters = search || category || startDate || endDate
+  const hasFilters = search || category || filterDate
 
   return (
     <div className="animate-fade-in">
@@ -170,12 +171,15 @@ export default function ExpensesPage() {
               <option value="">All categories</option>
               {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
-            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)}
-              className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-text-primary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all" />
-            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)}
-              className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-text-primary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all" />
+            <input
+              type="date"
+              value={filterDate}
+              onChange={e => setFilterDate(e.target.value)}
+              title="Filter by date"
+              className="h-9 px-3 rounded-lg border border-border bg-background text-sm text-text-primary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all cursor-pointer"
+            />
             {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setCategory(''); setStartDate(''); setEndDate('') }}>
+              <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setCategory(''); setFilterDate('') }}>
                 <X size={13} /> Clear
               </Button>
             )}

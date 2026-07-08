@@ -9,7 +9,14 @@ const { validate, createProjectSchema, joinProjectSchema } = require('../validat
 // GET /api/v1/projects
 // FIX: was N+1 (one aggregation per project). Now: one aggregation for all projects.
 router.get('/', protect, catchAsync(async (req, res) => {
-  const projects = await Project.find({ 'members.user': req.user._id, isArchived: false })
+  const query = { 'members.user': req.user._id }
+  if (req.query.archivedOnly === 'true') {
+    query.isArchived = true
+  } else if (req.query.includeArchived !== 'true') {
+    query.isArchived = false
+  }
+
+  const projects = await Project.find(query)
     .populate('members.user', 'name email')
     .sort({ updatedAt: -1 })
     .lean()
@@ -128,6 +135,24 @@ router.patch('/:projectId/archive', protect, projectMember(['owner']), catchAsyn
     ip:         req.ip,
   })
   res.json({ status: 'success', message: 'Project archived' })
+}))
+
+// PATCH /api/v1/projects/:projectId/unarchive
+router.patch('/:projectId/unarchive', protect, projectMember(['owner']), catchAsync(async (req, res) => {
+  await Project.findByIdAndUpdate(req.params.projectId, {
+    isArchived: false,
+    deletedAt: null,
+  })
+  const AuditLog = require('../models/AuditLog')
+  await AuditLog.create({
+    user:       req.user._id,
+    userEmail:  req.user.email,
+    action:     'project.unarchive',
+    resource:   'project',
+    resourceId: req.params.projectId,
+    ip:         req.ip,
+  })
+  res.json({ status: 'success', message: 'Project unarchived successfully' })
 }))
 
 module.exports = router
