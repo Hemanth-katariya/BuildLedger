@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Btn, Modal, Input, Select, Textarea, Spinner, Empty } from '../components/ui'
-import { formatDate, DOC_CATEGORIES } from '../utils/helpers'
+import {
+  Button, Input, Textarea, SelectField, Card, CardContent,
+  Badge, Spinner, Empty,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose,
+} from '@/components/ui'
+import { formatDate, DOC_CATEGORIES } from '@/utils/helpers'
 import { Plus, ExternalLink, Trash2, Search } from 'lucide-react'
-import { documentsApi } from '../utils/api'
+import { documentsApi } from '@/utils/api'
+import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
-import { trackEvent } from '../utils/analytics'
+import { trackEvent } from '@/utils/analytics'
 
 const CAT_ICONS = { 'Floor Plan':'📐', Estimate:'📊', Contract:'📄', Receipt:'🧾', Permit:'📋', Photo:'📷', Suggestion:'💡', Other:'📁' }
 
@@ -100,71 +105,133 @@ export default function DocumentsPage() {
   }, {})
 
   return (
-    <div style={{ padding: '28px 32px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22, flexWrap: 'wrap', gap: 12 }}>
+    <div className="p-7 animate-fade-in">
+      {/* Header */}
+      <div className="flex justify-between items-start mb-6 flex-wrap gap-3">
         <div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Documents</h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-tertiary)', marginTop: 3 }}>Floor plans, contracts, permits & more</p>
+          <h1 className="text-xl font-bold text-text-primary">Documents</h1>
+          <p className="text-sm text-text-tertiary mt-1">Floor plans, contracts, permits & more</p>
         </div>
-        <Btn icon={<Plus size={14} />} size="sm" onClick={() => setShowUpload(true)}>Upload document</Btn>
+        <Button size="sm" onClick={() => setShowUpload(true)}>
+          <Plus size={14} className="mr-1.5" />
+          Upload document
+        </Button>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 22, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: 300 }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-          <input placeholder="Search documents…" value={search} onChange={e => setSearch(e.target.value)}
-            style={{ paddingLeft: 32, padding: '7px 10px 7px 32px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '13px', background: 'var(--surface)', width: '100%', outline: 'none' }} />
+      {/* Search + Category filters */}
+      <div className="flex gap-3 mb-6 flex-wrap items-center">
+        <div className="relative flex-1 min-w-[200px] max-w-[300px]">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+          <input
+            placeholder="Search documents…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="w-full h-9 pl-8 pr-3 text-sm rounded-lg border border-border bg-surface text-text-primary placeholder:text-text-tertiary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
+          />
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button onClick={() => setCatFilter('')}
-            style={{ padding: '5px 12px', borderRadius: 20, border: '1px solid var(--border)', fontSize: '12px', background: !catFilter ? 'var(--accent)' : 'var(--surface)', color: !catFilter ? '#fff' : 'var(--text-secondary)', cursor: 'pointer' }}>
+        <div className="flex gap-1.5 flex-wrap">
+          <Button
+            variant={!catFilter ? 'secondary' : 'ghost'}
+            size="sm"
+            className="rounded-full text-xs h-7 px-3"
+            onClick={() => setCatFilter('')}
+          >
             All
-          </button>
+          </Button>
           {DOC_CATEGORIES.map(c => (
-            <button key={c} onClick={() => setCatFilter(c === catFilter ? '' : c)}
-              style={{ padding: '5px 12px', borderRadius: 20, border: '1px solid var(--border)', fontSize: '12px', background: catFilter === c ? 'var(--accent)' : 'var(--surface)', color: catFilter === c ? '#fff' : 'var(--text-secondary)', cursor: 'pointer' }}>
+            <Button
+              key={c}
+              variant={catFilter === c ? 'secondary' : 'ghost'}
+              size="sm"
+              className="rounded-full text-xs h-7 px-3"
+              onClick={() => setCatFilter(c === catFilter ? '' : c)}
+            >
               {CAT_ICONS[c]} {c}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
 
+      {/* Content */}
       {loading
-        ? <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner /></div>
+        ? (
+          <div className="flex justify-center py-16">
+            <Spinner size={24} />
+          </div>
+        )
         : filtered.length === 0
-          ? <Empty icon="📁" title="No documents yet" subtitle="Upload floor plans, contracts, receipts and other project files."
-              action={<Btn onClick={() => setShowUpload(true)} icon={<Plus size={14} />} size="sm">Upload first document</Btn>} />
+          ? (
+            <Empty
+              icon="📁"
+              title="No documents yet"
+              subtitle="Upload floor plans, contracts, receipts and other project files."
+              action={
+                <Button onClick={() => setShowUpload(true)} size="sm">
+                  <Plus size={14} className="mr-1.5" />
+                  Upload first document
+                </Button>
+              }
+            />
+          )
           : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+            <div className="flex flex-col gap-7">
               {Object.entries(grouped).map(([cat, items]) => (
                 <div key={cat}>
-                  <h3 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 12 }}>
+                  <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">
                     {CAT_ICONS[cat]} {cat} ({items.length})
                   </h3>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
                     {items.map(doc => (
-                      <div key={doc._id} style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
+                      <Card key={doc._id} hover className="overflow-hidden group">
                         {doc.file.resourceType === 'image'
-                          ? <div style={{ height: 140, overflow: 'hidden', background: 'var(--surface-2)' }}>
-                              <img src={doc.file.url} alt={doc.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ? (
+                            <div className="h-[140px] overflow-hidden bg-surface-2">
+                              <img
+                                src={doc.file.url}
+                                alt={doc.title}
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
                             </div>
-                          : <div style={{ height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface-2)', fontSize: 36 }}>{CAT_ICONS[doc.category]}</div>
+                          )
+                          : (
+                            <div className="h-[100px] flex items-center justify-center bg-surface-2 text-4xl">
+                              {CAT_ICONS[doc.category]}
+                            </div>
+                          )
                         }
-                        <div style={{ padding: '12px 14px' }}>
-                          <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.title}</p>
-                          {doc.description && <p style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.description}</p>}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                            <p style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>{formatDate(doc.createdAt)} · {doc.uploadedBy?.name?.split(' ')[0]}</p>
-                            <div style={{ display: 'flex', gap: 8 }}>
-                              <a href={doc.file.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} color="var(--accent)" /></a>
-                              <button onClick={() => handleDelete(doc._id)} disabled={deleting === doc._id}
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)' }}>
+                        <CardContent className="p-3.5">
+                          <p className="text-sm font-semibold text-text-primary mb-0.5 truncate">
+                            {doc.title}
+                          </p>
+                          {doc.description && (
+                            <p className="text-xs text-text-tertiary mb-1.5 truncate">
+                              {doc.description}
+                            </p>
+                          )}
+                          <div className="flex justify-between items-center mt-2">
+                            <p className="text-[11px] text-text-tertiary">
+                              {formatDate(doc.createdAt)} · {doc.uploadedBy?.name?.split(' ')[0]}
+                            </p>
+                            <div className="flex gap-2 items-center">
+                              <a
+                                href={doc.file.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-accent hover:text-accent/80 transition-colors"
+                              >
+                                <ExternalLink size={14} />
+                              </a>
+                              <button
+                                onClick={() => handleDelete(doc._id)}
+                                disabled={deleting === doc._id}
+                                className="text-danger hover:text-danger/80 transition-colors disabled:opacity-50"
+                              >
                                 {deleting === doc._id ? <Spinner size={13} /> : <Trash2 size={14} />}
                               </button>
                             </div>
                           </div>
-                        </div>
-                      </div>
+                        </CardContent>
+                      </Card>
                     ))}
                   </div>
                 </div>
@@ -172,24 +239,61 @@ export default function DocumentsPage() {
             </div>
           )}
 
-      <Modal open={showUpload} onClose={() => setShowUpload(false)} title="Upload document">
-        <form onSubmit={handleUpload} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Input label="Title *" placeholder="Ground floor plan" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required />
-          <Select label="Category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}>
-            {DOC_CATEGORIES.map(c => <option key={c}>{c}</option>)}
-          </Select>
-          <Textarea label="Description" placeholder="Optional notes about this document" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} rows={2} />
-          <Input label="Tags (comma-separated)" placeholder="ground-floor, structural" value={form.tags} onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} />
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>File * (max 25MB)</label>
-            <input type="file" accept="image/*,.pdf,.doc,.docx,.dwg,.dxf" onChange={e => setFile(e.target.files[0])} required style={{ fontSize: '13px' }} />
-          </div>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-            <Btn variant="ghost" type="button" onClick={() => setShowUpload(false)}>Cancel</Btn>
-            <Btn type="submit" loading={saving}>Upload</Btn>
-          </div>
-        </form>
-      </Modal>
+      {/* Upload Dialog */}
+      <Dialog open={showUpload} onOpenChange={setShowUpload}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Upload document</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpload} className="flex flex-col gap-4">
+            <Input
+              label="Title *"
+              placeholder="Ground floor plan"
+              value={form.title}
+              onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+              required
+            />
+            <SelectField
+              label="Category"
+              value={form.category}
+              onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
+            >
+              {DOC_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+            </SelectField>
+            <Textarea
+              label="Description"
+              placeholder="Optional notes about this document"
+              value={form.description}
+              onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+              rows={2}
+            />
+            <Input
+              label="Tags (comma-separated)"
+              placeholder="ground-floor, structural"
+              value={form.tags}
+              onChange={e => setForm(p => ({ ...p, tags: e.target.value }))}
+            />
+            <div>
+              <label className="text-sm font-medium text-text-secondary block mb-1.5">
+                File * (max 25MB)
+              </label>
+              <input
+                type="file"
+                accept="image/*,.pdf,.doc,.docx,.dwg,.dxf"
+                onChange={e => setFile(e.target.files[0])}
+                required
+                className="text-sm text-text-primary file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-surface-2 file:text-text-primary hover:file:bg-accent/10 file:cursor-pointer file:transition-colors"
+              />
+            </div>
+            <DialogFooter className="border-t border-border pt-4">
+              <DialogClose asChild>
+                <Button variant="ghost" type="button">Cancel</Button>
+              </DialogClose>
+              <Button type="submit" loading={saving}>Upload</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

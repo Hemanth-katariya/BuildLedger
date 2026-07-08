@@ -1,8 +1,17 @@
 // frontend/src/pages/AdminPage.jsx
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { adminApi } from '../utils/api'
+import { useAuth } from '@/context/AuthContext'
+import { adminApi } from '@/utils/api'
+import {
+  Button, Badge, Spinner, StatCard,
+  Card, CardContent,
+  Tabs, TabsList, TabsTrigger, TabsContent,
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
+  Avatar, AvatarFallback, Input,
+} from '@/components/ui'
+import { ArrowLeft, Users, FolderOpen, Receipt, FileText, DollarSign, ChevronDown, ChevronUp } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 // ─── tiny helpers ────────────────────────────────────────────────────────────
 const fmt = (n) => (n ?? 0).toLocaleString('en-IN')
@@ -10,53 +19,22 @@ const fmtMoney = (n) => '₹' + fmt(Math.round(n ?? 0))
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }) : '—'
 const fmtTime = (d) => d ? new Date(d).toLocaleString('en-IN', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '—'
 
-// ─── styles ──────────────────────────────────────────────────────────────────
-const S = {
-  page:    { minHeight:'100vh', background:'var(--bg, #f9f9f8)', padding:'32px 24px' },
-  wrap:    { maxWidth:1100, margin:'0 auto' },
-  hdr:     { display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:28 },
-  title:   { fontSize:22, fontWeight:600, letterSpacing:'-0.02em', color:'var(--color-text-primary)' },
-  sub:     { fontSize:13, color:'var(--color-text-secondary)', marginTop:3 },
-  backBtn: { display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:8, border:'1px solid var(--color-border-secondary)', background:'transparent', fontSize:13, cursor:'pointer', color:'var(--color-text-primary)' },
-  tabs:    { display:'flex', gap:4, marginBottom:24, background:'var(--color-background-secondary)', padding:4, borderRadius:10, width:'fit-content' },
-  tab:     { padding:'7px 18px', borderRadius:7, border:'none', fontSize:13, fontWeight:500, cursor:'pointer', transition:'all .15s' },
-  tabOn:   { background:'var(--color-background-primary)', color:'var(--color-text-primary)', boxShadow:'0 1px 3px rgba(0,0,0,.08)' },
-  tabOff:  { background:'transparent', color:'var(--color-text-secondary)' },
-  grid:    { display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))', gap:14, marginBottom:28 },
-  card:    { background:'var(--color-background-primary)', border:'1px solid var(--color-border-tertiary)', borderRadius:12, padding:'18px 20px' },
-  cardN:   { fontSize:28, fontWeight:600, letterSpacing:'-0.03em', color:'var(--color-text-primary)' },
-  cardL:   { fontSize:12, color:'var(--color-text-secondary)', marginTop:4 },
-  table:   { width:'100%', borderCollapse:'collapse', fontSize:13 },
-  th:      { textAlign:'left', padding:'10px 14px', fontWeight:500, fontSize:12, color:'var(--color-text-secondary)', borderBottom:'1px solid var(--color-border-tertiary)', background:'var(--color-background-secondary)' },
-  td:      { padding:'10px 14px', borderBottom:'1px solid var(--color-border-tertiary)', color:'var(--color-text-primary)', verticalAlign:'middle' },
-  tWrap:   { background:'var(--color-background-primary)', border:'1px solid var(--color-border-tertiary)', borderRadius:12, overflow:'hidden' },
-  badge:   { display:'inline-block', padding:'2px 8px', borderRadius:99, fontSize:11, fontWeight:500 },
-  search:  { padding:'8px 12px', borderRadius:8, border:'1px solid var(--color-border-secondary)', fontSize:13, background:'var(--color-background-primary)', color:'var(--color-text-primary)', width:260, outline:'none' },
-  empty:   { padding:40, textAlign:'center', color:'var(--color-text-secondary)', fontSize:13 },
-  err:     { padding:'12px 16px', background:'#FEF2F2', border:'1px solid #FECACA', borderRadius:8, color:'#991B1B', fontSize:13, marginBottom:16 },
-}
-
-// ─── Stat card ────────────────────────────────────────────────────────────────
-function StatCard({ label, value, color = 'var(--color-text-primary)' }) {
-  return (
-    <div style={S.card}>
-      <div style={{ ...S.cardN, color }}>{value}</div>
-      <div style={S.cardL}>{label}</div>
-    </div>
-  )
-}
-
 // ─── Overview tab ────────────────────────────────────────────────────────────
 function Overview({ stats, loading }) {
-  if (loading) return <p style={{ color:'var(--color-text-secondary)', fontSize:13 }}>Loading stats…</p>
-  if (!stats)  return null
+  if (loading) return (
+    <div className="flex items-center justify-center py-12">
+      <Spinner size={24} />
+      <span className="ml-3 text-sm text-text-secondary">Loading stats…</span>
+    </div>
+  )
+  if (!stats) return null
   return (
-    <div style={S.grid}>
-      <StatCard label="Total users"           value={fmt(stats.users)} />
-      <StatCard label="Active projects"        value={fmt(stats.projects)} />
-      <StatCard label="Total expenses"         value={fmt(stats.expenses)} />
-      <StatCard label="Total documents"        value={fmt(stats.documents)} />
-      <StatCard label="Total money tracked"    value={fmtMoney(stats.totalExpenseAmount)} color="#1D9E75" />
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 animate-fade-in">
+      <StatCard label="Total users" value={fmt(stats.users)} icon={Users} />
+      <StatCard label="Active projects" value={fmt(stats.projects)} icon={FolderOpen} />
+      <StatCard label="Total expenses" value={fmt(stats.expenses)} icon={Receipt} />
+      <StatCard label="Total documents" value={fmt(stats.documents)} icon={FileText} />
+      <StatCard label="Total money tracked" value={fmtMoney(stats.totalExpenseAmount)} icon={DollarSign} accent />
     </div>
   )
 }
@@ -88,54 +66,65 @@ function UsersTab() {
   }
 
   return (
-    <div>
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14 }}>
-        <p style={{ fontSize:13, color:'var(--color-text-secondary)' }}>{total} users total</p>
-        <input style={S.search} placeholder="Search by name or email…" value={search} onChange={handleSearch} />
+    <div className="animate-fade-in space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-text-secondary">{total} users total</p>
+        <input
+          className="w-64 h-9 px-3 text-sm rounded-lg border border-border bg-surface text-text-primary placeholder:text-text-tertiary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all"
+          placeholder="Search by name or email…"
+          value={search}
+          onChange={handleSearch}
+        />
       </div>
-      {error && <div style={S.err}>{error}</div>}
-      <div style={S.tWrap}>
+
+      {error && (
+        <div className="px-4 py-3 bg-danger-light border border-danger/30 rounded-lg text-sm text-danger">
+          {error}
+        </div>
+      )}
+
+      <Card className="overflow-hidden">
         {loading ? (
-          <p style={S.empty}>Loading…</p>
+          <div className="py-10 text-center text-sm text-text-secondary">Loading…</div>
         ) : users.length === 0 ? (
-          <p style={S.empty}>No users found.</p>
+          <div className="py-10 text-center text-sm text-text-secondary">No users found.</div>
         ) : (
-          <table style={S.table}>
-            <thead>
-              <tr>
-                <th style={S.th}>Name</th>
-                <th style={S.th}>Email</th>
-                <th style={S.th}>Role</th>
-                <th style={S.th}>Joined</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Joined</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {users.map(u => (
-                <tr key={u._id} style={{ transition:'background .1s' }}
-                  onMouseEnter={e => e.currentTarget.style.background='var(--color-background-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.background='transparent'}>
-                  <td style={S.td}>
-                    <div style={{ display:'flex', alignItems:'center', gap:9 }}>
-                      <div style={{ width:30, height:30, borderRadius:'50%', background:'var(--color-background-secondary)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:12, fontWeight:600, flexShrink:0 }}>
-                        {u.name?.[0]?.toUpperCase() ?? '?'}
-                      </div>
-                      <span style={{ fontWeight:500 }}>{u.name}</span>
+                <TableRow key={u._id} className="hover:bg-surface-2 transition-colors">
+                  <TableCell>
+                    <div className="flex items-center gap-2.5">
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-surface-2 text-text-secondary text-xs font-semibold">
+                          {u.name?.[0]?.toUpperCase() ?? '?'}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="font-medium text-text-primary">{u.name}</span>
                     </div>
-                  </td>
-                  <td style={{ ...S.td, color:'var(--color-text-secondary)' }}>{u.email}</td>
-                  <td style={S.td}>
+                  </TableCell>
+                  <TableCell className="text-text-secondary">{u.email}</TableCell>
+                  <TableCell>
                     {u.isAdmin
-                      ? <span style={{ ...S.badge, background:'#FEF3C7', color:'#92400E' }}>Admin</span>
-                      : <span style={{ ...S.badge, background:'var(--color-background-secondary)', color:'var(--color-text-secondary)' }}>User</span>
+                      ? <Badge variant="warning">Admin</Badge>
+                      : <Badge variant="secondary">User</Badge>
                     }
-                  </td>
-                  <td style={{ ...S.td, color:'var(--color-text-secondary)' }}>{fmtDate(u.createdAt)}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="text-text-secondary">{fmtDate(u.createdAt)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </Card>
     </div>
   )
 }
@@ -176,110 +165,140 @@ function ProjectsTab() {
   }
 
   return (
-    <div>
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14 }}>
-        <p style={{ fontSize:13, color:'var(--color-text-secondary)' }}>{total} projects</p>
-        <label style={{ display:'flex', alignItems:'center', gap:8, fontSize:13, cursor:'pointer', color:'var(--color-text-secondary)' }}>
-          <input type="checkbox" checked={showDel} onChange={e => setShowDel(e.target.checked)} />
+    <div className="animate-fade-in space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-text-secondary">{total} projects</p>
+        <label className="flex items-center gap-2 text-sm cursor-pointer text-text-secondary">
+          <input
+            type="checkbox"
+            checked={showDel}
+            onChange={e => setShowDel(e.target.checked)}
+            className="rounded border-border text-accent focus:ring-accent"
+          />
           Show archived / deleted
         </label>
       </div>
-      {error && <div style={S.err}>{error}</div>}
-      <div style={S.tWrap}>
+
+      {error && (
+        <div className="px-4 py-3 bg-danger-light border border-danger/30 rounded-lg text-sm text-danger">
+          {error}
+        </div>
+      )}
+
+      <Card className="overflow-hidden">
         {loading ? (
-          <p style={S.empty}>Loading…</p>
+          <div className="py-10 text-center text-sm text-text-secondary">Loading…</div>
         ) : projects.length === 0 ? (
-          <p style={S.empty}>No projects found.</p>
+          <div className="py-10 text-center text-sm text-text-secondary">No projects found.</div>
         ) : (
-          <table style={S.table}>
-            <thead>
-              <tr>
-                <th style={S.th}>Project</th>
-                <th style={S.th}>Members</th>
-                <th style={S.th}>Budget</th>
-                <th style={S.th}>Status</th>
-                <th style={S.th}>Created</th>
-                <th style={S.th}>Expenses</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Project</TableHead>
+                <TableHead>Members</TableHead>
+                <TableHead>Budget</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Created</TableHead>
+                <TableHead>Expenses</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {projects.map(p => (
                 <>
-                  <tr key={p._id}
-                    style={{ background: p.deletedAt ? '#FEF2F2' : 'transparent', transition:'background .1s', cursor:'pointer' }}
-                    onMouseEnter={e => !p.deletedAt && (e.currentTarget.style.background='var(--color-background-secondary)')}
-                    onMouseLeave={e => !p.deletedAt && (e.currentTarget.style.background='transparent')}>
-                    <td style={S.td}>
-                      <span style={{ fontWeight:500 }}>{p.name}</span>
-                      {p.location && <div style={{ fontSize:11, color:'var(--color-text-secondary)', marginTop:2 }}>{p.location}</div>}
-                    </td>
-                    <td style={S.td}>{p.members?.length ?? 0}</td>
-                    <td style={S.td}>{fmtMoney(p.budget)}</td>
-                    <td style={S.td}>
+                  <TableRow
+                    key={p._id}
+                    className={cn(
+                      'transition-colors cursor-pointer',
+                      p.deletedAt ? 'bg-danger-light/50' : 'hover:bg-surface-2'
+                    )}
+                  >
+                    <TableCell>
+                      <span className="font-medium text-text-primary">{p.name}</span>
+                      {p.location && (
+                        <div className="text-[11px] text-text-secondary mt-0.5">{p.location}</div>
+                      )}
+                    </TableCell>
+                    <TableCell>{p.members?.length ?? 0}</TableCell>
+                    <TableCell className="font-medium">{fmtMoney(p.budget)}</TableCell>
+                    <TableCell>
                       {p.deletedAt
-                        ? <span style={{ ...S.badge, background:'#FEE2E2', color:'#991B1B' }}>Deleted</span>
+                        ? <Badge variant="danger">Deleted</Badge>
                         : p.isArchived
-                          ? <span style={{ ...S.badge, background:'#FEF3C7', color:'#92400E' }}>Archived</span>
-                          : <span style={{ ...S.badge, background:'#D1FAE5', color:'#065F46' }}>Active</span>
+                          ? <Badge variant="warning">Archived</Badge>
+                          : <Badge variant="success">Active</Badge>
                       }
-                    </td>
-                    <td style={{ ...S.td, color:'var(--color-text-secondary)' }}>{fmtDate(p.createdAt)}</td>
-                    <td style={S.td}>
-                      <button onClick={() => toggleExpand(p._id)}
-                        style={{ padding:'4px 10px', borderRadius:6, border:'1px solid var(--color-border-secondary)', background:'transparent', fontSize:12, cursor:'pointer', color:'var(--color-text-secondary)' }}>
-                        {loadingEx === p._id ? '…' : expanded === p._id ? 'Hide' : 'View'}
-                      </button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="text-text-secondary">{fmtDate(p.createdAt)}</TableCell>
+                    <TableCell>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => toggleExpand(p._id)}
+                      >
+                        {loadingEx === p._id ? (
+                          <Spinner size={12} className="mr-1" />
+                        ) : expanded === p._id ? (
+                          <ChevronUp size={12} className="mr-1" />
+                        ) : (
+                          <ChevronDown size={12} className="mr-1" />
+                        )}
+                        {expanded === p._id ? 'Hide' : 'View'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                   {expanded === p._id && (
-                    <tr key={p._id + '-exp'}>
-                      <td colSpan={6} style={{ padding:'0 0 0 32px', background:'var(--color-background-secondary)' }}>
-                        <div style={{ padding:'12px 14px' }}>
+                    <TableRow key={p._id + '-exp'}>
+                      <TableCell colSpan={6} className="p-0 bg-surface-2">
+                        <div className="px-6 py-4 pl-10">
                           {!expenses[p._id] ? (
-                            <p style={{ fontSize:12, color:'var(--color-text-secondary)' }}>Loading expenses…</p>
+                            <p className="text-xs text-text-secondary">Loading expenses…</p>
                           ) : expenses[p._id].length === 0 ? (
-                            <p style={{ fontSize:12, color:'var(--color-text-secondary)' }}>No expenses recorded.</p>
+                            <p className="text-xs text-text-secondary">No expenses recorded.</p>
                           ) : (
-                            <table style={{ ...S.table, fontSize:12 }}>
-                              <thead>
-                                <tr>
-                                  <th style={S.th}>Date</th>
-                                  <th style={S.th}>Person / Vendor</th>
-                                  <th style={S.th}>Category</th>
-                                  <th style={S.th}>Amount</th>
-                                  <th style={S.th}>Added by</th>
-                                  <th style={S.th}>Status</th>
-                                </tr>
-                              </thead>
-                              <tbody>
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead className="text-xs">Date</TableHead>
+                                  <TableHead className="text-xs">Person / Vendor</TableHead>
+                                  <TableHead className="text-xs">Category</TableHead>
+                                  <TableHead className="text-xs">Amount</TableHead>
+                                  <TableHead className="text-xs">Added by</TableHead>
+                                  <TableHead className="text-xs">Status</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
                                 {expenses[p._id].map(ex => (
-                                  <tr key={ex._id} style={{ background: ex.deletedAt ? '#FEF2F2' : 'transparent' }}>
-                                    <td style={S.td}>{fmtDate(ex.date)}</td>
-                                    <td style={S.td}>{ex.personName}</td>
-                                    <td style={S.td}>{ex.category}</td>
-                                    <td style={{ ...S.td, fontWeight:500 }}>{fmtMoney(ex.amount)}</td>
-                                    <td style={{ ...S.td, color:'var(--color-text-secondary)' }}>{ex.addedBy?.name ?? '—'}</td>
-                                    <td style={S.td}>
+                                  <TableRow
+                                    key={ex._id}
+                                    className={cn(ex.deletedAt && 'bg-danger-light/50')}
+                                  >
+                                    <TableCell className="text-xs">{fmtDate(ex.date)}</TableCell>
+                                    <TableCell className="text-xs">{ex.personName}</TableCell>
+                                    <TableCell className="text-xs">{ex.category}</TableCell>
+                                    <TableCell className="text-xs font-medium">{fmtMoney(ex.amount)}</TableCell>
+                                    <TableCell className="text-xs text-text-secondary">{ex.addedBy?.name ?? '—'}</TableCell>
+                                    <TableCell>
                                       {ex.deletedAt
-                                        ? <span style={{ ...S.badge, background:'#FEE2E2', color:'#991B1B' }}>Deleted {fmtDate(ex.deletedAt)}</span>
-                                        : <span style={{ ...S.badge, background:'#D1FAE5', color:'#065F46' }}>Active</span>
+                                        ? <Badge variant="danger" className="text-[10px]">Deleted {fmtDate(ex.deletedAt)}</Badge>
+                                        : <Badge variant="success" className="text-[10px]">Active</Badge>
                                       }
-                                    </td>
-                                  </tr>
+                                    </TableCell>
+                                  </TableRow>
                                 ))}
-                              </tbody>
-                            </table>
+                              </TableBody>
+                            </Table>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )}
                 </>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </Card>
     </div>
   )
 }
@@ -298,63 +317,70 @@ function AuditTab() {
       .finally(() => setLoading(false))
   }, [])
 
-  const actionColor = (action) => {
-    if (action.includes('delete')) return { background:'#FEE2E2', color:'#991B1B' }
-    if (action.includes('archive')) return { background:'#FEF3C7', color:'#92400E' }
-    if (action.includes('admin'))   return { background:'#EDE9FE', color:'#5B21B6' }
-    return { background:'var(--color-background-secondary)', color:'var(--color-text-secondary)' }
+  const actionVariant = (action) => {
+    if (action.includes('delete')) return 'danger'
+    if (action.includes('archive')) return 'warning'
+    if (action.includes('admin')) return 'info'
+    return 'secondary'
   }
 
   return (
-    <div>
-      <p style={{ fontSize:13, color:'var(--color-text-secondary)', marginBottom:14 }}>{total} events recorded</p>
-      {error && <div style={S.err}>{error}</div>}
-      <div style={S.tWrap}>
+    <div className="animate-fade-in space-y-4">
+      <p className="text-sm text-text-secondary">{total} events recorded</p>
+
+      {error && (
+        <div className="px-4 py-3 bg-danger-light border border-danger/30 rounded-lg text-sm text-danger">
+          {error}
+        </div>
+      )}
+
+      <Card className="overflow-hidden">
         {loading ? (
-          <p style={S.empty}>Loading…</p>
+          <div className="py-10 text-center text-sm text-text-secondary">Loading…</div>
         ) : logs.length === 0 ? (
-          <p style={S.empty}>No audit events yet. They appear when users delete expenses, documents, or archive projects.</p>
+          <div className="py-10 text-center text-sm text-text-secondary">
+            No audit events yet. They appear when users delete expenses, documents, or archive projects.
+          </div>
         ) : (
-          <table style={S.table}>
-            <thead>
-              <tr>
-                <th style={S.th}>Time</th>
-                <th style={S.th}>User</th>
-                <th style={S.th}>Action</th>
-                <th style={S.th}>Details</th>
-                <th style={S.th}>IP</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Time</TableHead>
+                <TableHead>User</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Details</TableHead>
+                <TableHead>IP</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {logs.map(log => (
-                <tr key={log._id}
-                  onMouseEnter={e => e.currentTarget.style.background='var(--color-background-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.background='transparent'}
-                  style={{ transition:'background .1s' }}>
-                  <td style={{ ...S.td, color:'var(--color-text-secondary)', whiteSpace:'nowrap' }}>{fmtTime(log.createdAt)}</td>
-                  <td style={S.td}>
-                    <div style={{ fontWeight:500 }}>{log.userEmail}</div>
-                  </td>
-                  <td style={S.td}>
-                    <span style={{ ...S.badge, ...actionColor(log.action) }}>{log.action}</span>
-                  </td>
-                  <td style={{ ...S.td, color:'var(--color-text-secondary)', maxWidth:260 }}>
+                <TableRow key={log._id} className="hover:bg-surface-2 transition-colors">
+                  <TableCell className="text-text-secondary whitespace-nowrap text-xs">
+                    {fmtTime(log.createdAt)}
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-medium text-sm">{log.userEmail}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={actionVariant(log.action)}>{log.action}</Badge>
+                  </TableCell>
+                  <TableCell className="text-text-secondary max-w-[260px]">
                     {log.meta ? (
-                      <span style={{ fontFamily:'monospace', fontSize:11 }}>
+                      <span className="font-mono text-[11px]">
                         {log.meta.amount    ? `₹${fmt(log.meta.amount)} · ` : ''}
                         {log.meta.category  ? `${log.meta.category} · ` : ''}
                         {log.meta.personName ? log.meta.personName : ''}
                         {log.meta.title     ? log.meta.title : ''}
                       </span>
                     ) : '—'}
-                  </td>
-                  <td style={{ ...S.td, color:'var(--color-text-secondary)', fontSize:12 }}>{log.ip || '—'}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="text-text-secondary text-xs">{log.ip || '—'}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </Card>
     </div>
   )
 }
@@ -363,7 +389,6 @@ function AuditTab() {
 export default function AdminPage() {
   const { user }    = useAuth()
   const navigate    = useNavigate()
-  const [tab, setTab]       = useState('overview')
   const [stats, setStats]   = useState(null)
   const [statsLoading, setStatsLoading] = useState(true)
 
@@ -382,44 +407,43 @@ export default function AdminPage() {
 
   if (!user?.isAdmin) return null
 
-  const TABS = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'users',    label: 'Users'    },
-    { id: 'projects', label: 'Projects' },
-    { id: 'audit',    label: 'Audit Log'},
-  ]
-
   return (
-    <div style={S.page}>
-      <div style={S.wrap}>
-
+    <div className="min-h-screen bg-background">
+      <div className="max-w-[1100px] mx-auto px-6 py-8">
         {/* Header */}
-        <div style={S.hdr}>
+        <div className="flex items-center justify-between mb-7 animate-fade-in">
           <div>
-            <h1 style={S.title}>Admin Dashboard</h1>
-            <p style={S.sub}>Logged in as {user.email}</p>
+            <h1 className="text-xl font-semibold tracking-tight text-text-primary">Admin Dashboard</h1>
+            <p className="text-sm text-text-secondary mt-1">Logged in as {user.email}</p>
           </div>
-          <button style={S.backBtn} onClick={() => navigate('/projects')}>
-            ← Back to app
-          </button>
+          <Button variant="outline" onClick={() => navigate('/projects')}>
+            <ArrowLeft size={14} className="mr-2" />
+            Back to app
+          </Button>
         </div>
 
         {/* Tabs */}
-        <div style={S.tabs}>
-          {TABS.map(t => (
-            <button key={t.id} style={{ ...S.tab, ...(tab === t.id ? S.tabOn : S.tabOff) }}
-              onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="users">Users</TabsTrigger>
+            <TabsTrigger value="projects">Projects</TabsTrigger>
+            <TabsTrigger value="audit">Audit Log</TabsTrigger>
+          </TabsList>
 
-        {/* Tab content */}
-        {tab === 'overview' && <Overview stats={stats} loading={statsLoading} />}
-        {tab === 'users'    && <UsersTab />}
-        {tab === 'projects' && <ProjectsTab />}
-        {tab === 'audit'    && <AuditTab />}
-
+          <TabsContent value="overview">
+            <Overview stats={stats} loading={statsLoading} />
+          </TabsContent>
+          <TabsContent value="users">
+            <UsersTab />
+          </TabsContent>
+          <TabsContent value="projects">
+            <ProjectsTab />
+          </TabsContent>
+          <TabsContent value="audit">
+            <AuditTab />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   )

@@ -1,61 +1,84 @@
-import { useAuth } from '../../context/AuthContext'
-import { useProjects } from '../../context/ProjectContext'
-import { Bell, Search, Menu } from 'lucide-react'
-import { Avatar } from '../ui'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
+import { useProjects } from '@/context/ProjectContext'
+import { Bell, Search, Menu, LogOut, User } from 'lucide-react'
+import {
+  Avatar, AvatarFallback,
+  Button,
+  Input,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
+} from '@/components/ui'
 
 export default function Header({ projectId }) {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const { currentProject } = useProjects()
+  const navigate = useNavigate()
+
+  const initials = user?.name
+    ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+    : '?'
 
   return (
-    <header style={{ 
-      height: '60px', 
-      background: 'var(--surface)', 
-      borderBottom: '1px solid var(--border)', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'space-between',
-      padding: '0 24px',
-      position: 'sticky',
-      top: 0,
-      zIndex: 10
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+    <header className="sticky top-0 z-10 h-16 bg-surface/80 backdrop-blur-md border-b border-border flex items-center justify-between px-6">
+      {/* Left */}
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" className="md:hidden text-text-secondary">
           <Menu size={20} />
-        </button>
+        </Button>
         {currentProject && (
-          <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
+          <span className="text-[15px] font-semibold text-text-primary">
             {currentProject.name}
           </span>
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-        <div style={{ position: 'relative' }}>
-          <Search size={16} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-tertiary)' }} />
-          <input 
-            type="text" 
-            placeholder="Search..." 
-            style={{ 
-              padding: '6px 10px 6px 32px', 
-              borderRadius: '20px', 
-              border: '1px solid var(--border)',
-              background: 'var(--bg)',
-              fontSize: '13px',
-              outline: 'none',
-              width: '200px'
-            }} 
+      {/* Right */}
+      <div className="flex items-center gap-5">
+        {/* Search */}
+        <div className="relative hidden md:flex">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+          <input
+            type="text"
+            placeholder="Search..."
+            className="w-64 h-9 pl-9 pr-4 rounded-full border border-border bg-background text-sm text-text-primary placeholder:text-text-tertiary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all duration-200"
           />
         </div>
-        <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', position: 'relative' }}>
+
+        {/* Notification bell */}
+        <Button variant="ghost" size="icon" className="relative text-text-secondary">
           <Bell size={18} />
-          <span style={{ position: 'absolute', top: 0, right: 0, width: 8, height: 8, background: 'var(--red)', borderRadius: '50%' }}></span>
-        </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Avatar name={user?.name} size={32} />
-          <span style={{ fontSize: '14px', fontWeight: 500 }}>{user?.name?.split(' ')[0]}</span>
-        </div>
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full" />
+        </Button>
+
+        {/* User dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="flex items-center gap-2.5 cursor-pointer bg-transparent border-none outline-none">
+              <Avatar className="h-8 w-8">
+                <AvatarFallback className="bg-accent/15 text-accent text-xs font-semibold">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+              <span className="text-sm font-medium text-text-primary hidden sm:inline">
+                {user?.name?.split(' ')[0]}
+              </span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel>
+              <p className="text-sm font-medium">{user?.name}</p>
+              <p className="text-xs text-text-tertiary">{user?.email}</p>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => { logout(); navigate('/login') }}
+              className="text-danger focus:text-danger cursor-pointer"
+            >
+              <LogOut size={14} className="mr-2" />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   )

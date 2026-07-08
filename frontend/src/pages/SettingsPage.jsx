@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useProjects } from '../context/ProjectContext'
-import { useAuth } from '../context/AuthContext'
-import { Btn, Input, Card, Avatar, Badge, Spinner } from '../components/ui'
+import { useProjects } from '@/context/ProjectContext'
+import { useAuth } from '@/context/AuthContext'
+import {
+  Button, Input, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter,
+  Avatar, AvatarFallback, Badge, Spinner, SelectField, Separator,
+} from '@/components/ui'
 import { Copy, RefreshCw, UserMinus, Trash2 } from 'lucide-react'
-import { projectsApi, authApi } from '../utils/api'
+import { projectsApi, authApi } from '@/utils/api'
+import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
 
 export default function SettingsPage() {
@@ -92,107 +96,171 @@ export default function SettingsPage() {
     } catch { toast.error('Failed') }
   }
 
-  if (!currentProject) return <div style={{ display: 'flex', justifyContent: 'center', padding: 80 }}><Spinner /></div>
+  if (!currentProject) return (
+    <div className="flex justify-center py-20">
+      <Spinner />
+    </div>
+  )
 
   const isOwnerOrAdmin = ['owner', 'admin'].includes(role)
 
   return (
-    <div style={{ padding: '28px 32px', maxWidth: 700 }}>
-      <h1 style={{ fontSize: '22px', fontWeight: 700, marginBottom: 28 }}>Settings</h1>
+    <div className="p-7 max-w-2xl mx-auto space-y-6 animate-fade-in">
+      <div>
+        <h1 className="text-xl font-bold text-text-primary">Settings</h1>
+        <p className="text-sm text-text-tertiary mt-1">Manage your project and account</p>
+      </div>
 
       {/* Project details */}
       {isOwnerOrAdmin && (
-        <Card style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: 18 }}>Project details</h2>
-          <form onSubmit={handleSaveProject} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <Input label="Project name" value={pForm.name} onChange={e => setPForm(p => ({ ...p, name: e.target.value }))} required />
-            <Input label="Location" value={pForm.location} onChange={e => setPForm(p => ({ ...p, location: e.target.value }))} />
-            <Input label="Description" value={pForm.description} onChange={e => setPForm(p => ({ ...p, description: e.target.value }))} />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <Input label="Budget" type="number" value={pForm.budget} onChange={e => setPForm(p => ({ ...p, budget: e.target.value }))} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <label style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)' }}>Currency</label>
-                <select value={pForm.currency} onChange={e => setPForm(p => ({ ...p, currency: e.target.value }))}
-                  style={{ padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '14px', background: 'var(--surface)' }}>
-                  <option value="INR">INR ₹</option><option value="USD">USD $</option><option value="EUR">EUR €</option>
-                </select>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-[15px]">Project details</CardTitle>
+            <CardDescription>Update your project's name, location, budget, and currency.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveProject} className="space-y-4">
+              <Input label="Project name" value={pForm.name} onChange={e => setPForm(p => ({ ...p, name: e.target.value }))} required />
+              <Input label="Location" value={pForm.location} onChange={e => setPForm(p => ({ ...p, location: e.target.value }))} />
+              <Input label="Description" value={pForm.description} onChange={e => setPForm(p => ({ ...p, description: e.target.value }))} />
+              <div className="grid grid-cols-2 gap-3">
+                <Input label="Budget" type="number" value={pForm.budget} onChange={e => setPForm(p => ({ ...p, budget: e.target.value }))} />
+                <SelectField
+                  label="Currency"
+                  value={pForm.currency}
+                  onChange={e => setPForm(p => ({ ...p, currency: e.target.value }))}
+                >
+                  <option value="INR">INR ₹</option>
+                  <option value="USD">USD $</option>
+                  <option value="EUR">EUR €</option>
+                </SelectField>
               </div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <Btn type="submit" loading={saving} size="sm">Save changes</Btn>
-            </div>
-          </form>
+              <div className="flex justify-end">
+                <Button type="submit" size="sm" loading={saving}>Save changes</Button>
+              </div>
+            </form>
+          </CardContent>
         </Card>
       )}
 
       {/* Invite code */}
-      <Card style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: 6 }}>Invite collaborators</h2>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: 14 }}>Share this code with anyone to let them join the project.</p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ flex: 1, padding: '10px 14px', background: 'var(--surface-2)', borderRadius: 'var(--radius-sm)', fontFamily: 'var(--font-mono)', fontSize: '18px', fontWeight: 600, letterSpacing: '0.15em', color: 'var(--accent)' }}>
-            {inviteCode}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[15px]">Invite collaborators</CardTitle>
+          <CardDescription>Share this code with anyone to let them join the project.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-2.5">
+            <div className="flex-1 px-4 py-2.5 bg-surface-2 rounded-lg font-mono text-lg font-semibold tracking-widest text-accent">
+              {inviteCode}
+            </div>
+            <Button variant="ghost" size="sm" onClick={copyInvite}>
+              <Copy size={14} className="mr-1.5" />
+              Copy
+            </Button>
+            {isOwnerOrAdmin && (
+              <Button variant="ghost" size="sm" onClick={regenerateInvite} disabled={regenerating}>
+                {regenerating ? <Spinner size={13} className="mr-1.5" /> : <RefreshCw size={14} className="mr-1.5" />}
+                Regenerate
+              </Button>
+            )}
           </div>
-          <Btn variant="ghost" size="sm" icon={<Copy size={14} />} onClick={copyInvite}>Copy</Btn>
-          {isOwnerOrAdmin && (
-            <Btn variant="ghost" size="sm" icon={regenerating ? <Spinner size={13} /> : <RefreshCw size={14} />} onClick={regenerateInvite} disabled={regenerating}>Regenerate</Btn>
-          )}
-        </div>
+        </CardContent>
       </Card>
 
       {/* Members */}
-      <Card style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: 16 }}>Members ({currentProject.members?.length})</h2>
-        {currentProject.members?.map(m => (
-          <div key={m._id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-            <Avatar name={m.user?.name} size={34} />
-            <div style={{ flex: 1 }}>
-              <p style={{ fontSize: '14px', fontWeight: 500 }}>
-                {m.user?.name}
-                {m.user?._id === user?._id && <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginLeft: 6 }}>(you)</span>}
-              </p>
-              <p style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>{m.user?.email}</p>
-            </div>
-            <Badge color={m.role === 'owner' ? 'var(--accent-dark)' : 'var(--text-secondary)'} bg={m.role === 'owner' ? 'var(--accent-light)' : 'var(--surface-2)'}>{m.role}</Badge>
-            {isOwnerOrAdmin && m.role !== 'owner' && m.user?._id !== user?._id && (
-              <button onClick={() => removeMember(m.user._id, m.user.name)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', padding: 4 }}>
-                <UserMinus size={15} />
-              </button>
-            )}
-          </div>
-        ))}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[15px]">Members ({currentProject.members?.length})</CardTitle>
+          <CardDescription>People who have access to this project.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-0 divide-y divide-border">
+          {currentProject.members?.map(m => {
+            const initials = m.user?.name
+              ? m.user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+              : '?'
+            return (
+              <div key={m._id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <Avatar className="h-9 w-9">
+                  <AvatarFallback className="bg-accent/15 text-accent text-xs font-semibold">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-text-primary truncate">
+                    {m.user?.name}
+                    {m.user?._id === user?._id && (
+                      <span className="text-[11px] text-text-tertiary ml-1.5">(you)</span>
+                    )}
+                  </p>
+                  <p className="text-xs text-text-tertiary truncate">{m.user?.email}</p>
+                </div>
+                <Badge variant={m.role === 'owner' ? 'warning' : 'secondary'}>
+                  {m.role}
+                </Badge>
+                {isOwnerOrAdmin && m.role !== 'owner' && m.user?._id !== user?._id && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-danger hover:text-danger hover:bg-danger-light"
+                    onClick={() => removeMember(m.user._id, m.user.name)}
+                  >
+                    <UserMinus size={15} />
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+        </CardContent>
       </Card>
 
       {/* Your profile */}
-      <Card style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: 18 }}>Your profile</h2>
-        <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Input label="Name" value={profileForm.name} onChange={e => setProfileForm({ name: e.target.value })} required />
-          <Input label="Email" value={user?.email || ''} disabled style={{ opacity: 0.6 }} />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Btn type="submit" loading={savingProfile} size="sm">Update profile</Btn>
-          </div>
-        </form>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[15px]">Your profile</CardTitle>
+          <CardDescription>Update your personal information.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSaveProfile} className="space-y-4">
+            <Input label="Name" value={profileForm.name} onChange={e => setProfileForm({ name: e.target.value })} required />
+            <Input label="Email" value={user?.email || ''} disabled className="opacity-60" />
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" loading={savingProfile}>Update profile</Button>
+            </div>
+          </form>
+        </CardContent>
       </Card>
 
       {/* Change password */}
-      <Card style={{ marginBottom: 20 }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: 18 }}>Change password</h2>
-        <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Input label="Current password" type="password" value={pwForm.currentPassword} onChange={e => setPwForm(p => ({ ...p, currentPassword: e.target.value }))} required />
-          <Input label="New password (min 6 chars)" type="password" value={pwForm.newPassword} onChange={e => setPwForm(p => ({ ...p, newPassword: e.target.value }))} required minLength={6} />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Btn type="submit" loading={savingPw} size="sm">Change password</Btn>
-          </div>
-        </form>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[15px]">Change password</CardTitle>
+          <CardDescription>Update your account password.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <Input label="Current password" type="password" value={pwForm.currentPassword} onChange={e => setPwForm(p => ({ ...p, currentPassword: e.target.value }))} required />
+            <Input label="New password (min 6 chars)" type="password" value={pwForm.newPassword} onChange={e => setPwForm(p => ({ ...p, newPassword: e.target.value }))} required minLength={6} />
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" loading={savingPw}>Change password</Button>
+            </div>
+          </form>
+        </CardContent>
       </Card>
 
       {/* Danger zone */}
       {role === 'owner' && (
-        <Card style={{ borderColor: '#f5c6c2' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: 6, color: 'var(--red)' }}>Danger zone</h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: 14 }}>Archiving will hide this project from your dashboard. All data is preserved.</p>
-          <Btn variant="danger" size="sm" icon={<Trash2 size={14} />} onClick={archiveProject}>Archive project</Btn>
+        <Card className="border-danger/30">
+          <CardHeader>
+            <CardTitle className="text-[15px] text-danger">Danger zone</CardTitle>
+            <CardDescription>Archiving will hide this project from your dashboard. All data is preserved.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="destructive" size="sm" onClick={archiveProject}>
+              <Trash2 size={14} className="mr-1.5" />
+              Archive project
+            </Button>
+          </CardContent>
         </Card>
       )}
     </div>
