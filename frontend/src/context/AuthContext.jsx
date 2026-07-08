@@ -153,8 +153,13 @@ export function AuthProvider({ children }) {
     cacheUser(updated)
   }
 
+  const deleteAccount = async () => {
+    await authApi.deleteAccount()
+    logout()
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   )

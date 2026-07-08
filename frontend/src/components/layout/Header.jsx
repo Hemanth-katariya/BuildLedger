@@ -1,18 +1,21 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { useProjects } from '@/context/ProjectContext'
-import { Bell, Search, Menu, LogOut, User } from 'lucide-react'
+import { Bell, Search, Menu, LogOut, User, Settings } from 'lucide-react'
 import {
   Avatar, AvatarFallback,
   Button,
   Input,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '@/components/ui'
+import SignOutConfirmModal from '@/components/auth/SignOutConfirmModal'
 
 export default function Header({ projectId }) {
   const { user, logout } = useAuth()
   const { currentProject } = useProjects()
   const navigate = useNavigate()
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
 
   const initials = user?.name
     ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
@@ -67,11 +70,17 @@ export default function Header({ projectId }) {
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>
               <p className="text-sm font-medium">{user?.name}</p>
-              <p className="text-xs text-text-tertiary">{user?.email}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => { logout(); navigate('/login') }}
+              onClick={() => navigate(`/projects/${projectId}/settings`)}
+              className="cursor-pointer"
+            >
+              <Settings size={14} className="mr-2 text-accent" />
+              Project & Security Settings
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setConfirmSignOut(true)}
               className="text-danger focus:text-danger cursor-pointer"
             >
               <LogOut size={14} className="mr-2" />
@@ -80,6 +89,12 @@ export default function Header({ projectId }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <SignOutConfirmModal
+        isOpen={confirmSignOut}
+        onClose={() => setConfirmSignOut(false)}
+        onConfirm={() => { logout(); navigate('/login') }}
+      />
     </header>
   )
 }
