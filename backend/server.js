@@ -18,8 +18,8 @@ const projectRoutes  = require('./routes/projects')
 const expenseRoutes  = require('./routes/expenses')
 const documentRoutes = require('./routes/documents')
 const vendorRoutes   = require('./routes/vendors')
-const adminRoutes    = require('./routes/admin')
 const inboundRoutes  = require('./routes/inbound') // ✅ NEW
+const botShield      = require('./middleware/botShield')
 
 const app = express()
 
@@ -81,8 +81,8 @@ const resetLimiter = rateLimit({
 })
 
 app.use('/api/v1', limiter)
-app.use('/api/v1/auth/login', authLimiter)
-app.use('/api/v1/auth/register', authLimiter)
+app.use('/api/v1/auth/login', authLimiter, botShield)
+app.use('/api/v1/auth/register', authLimiter, botShield)
 app.use('/api/v1/auth/forgot-password', resetLimiter)                  // ✅ NEW
 
 // ── Routes ────────────────────────────────────────────────────────────────────
