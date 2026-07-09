@@ -18,6 +18,7 @@ const projectRoutes  = require('./routes/projects')
 const expenseRoutes  = require('./routes/expenses')
 const documentRoutes = require('./routes/documents')
 const vendorRoutes   = require('./routes/vendors')
+const adminRoutes    = require('./routes/admin')
 const inboundRoutes  = require('./routes/inbound') // ✅ NEW
 const botShield      = require('./middleware/botShield')
 
