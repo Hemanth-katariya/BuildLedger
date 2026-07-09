@@ -36,6 +36,7 @@ const getTransporter = () => {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
     },
+    family: 4,                    // force IPv4 to bypass IPv6 ENETUNREACH issues in cloud environments (Render)
     pool: true,                   // keep the connection alive for faster sends
     maxConnections: 3,
     connectionTimeout: 15_000,    // 15s to establish TCP connection
