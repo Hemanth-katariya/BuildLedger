@@ -6,10 +6,27 @@ const api = axios.create({
   timeout: 30000,  // 30 second timeout for all requests
 })
 
-// Attach JWT to every request
+// Global mouse movement listener for bot detection telemetry
+if (typeof window !== 'undefined') {
+  window.__mouseTelemetry = []
+  window.addEventListener('mousemove', (e) => {
+    if (window.__mouseTelemetry.length < 85) {
+      window.__mouseTelemetry.push([e.clientX, e.clientY, Date.now()])
+    }
+  })
+}
+
+// Attach JWT to every request & inject bot detection telemetry for auth endpoints
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
+  
+  if (config.url && (config.url.includes('/auth/login') || config.url.includes('/auth/register'))) {
+    if (config.data && typeof config.data === 'object') {
+      config.data.mouse_points = window.__mouseTelemetry || []
+      window.__mouseTelemetry = [] // Reset
+    }
+  }
   return config
 })
 
