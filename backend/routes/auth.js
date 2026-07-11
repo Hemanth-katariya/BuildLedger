@@ -101,7 +101,8 @@ router.post('/forgot-password', catchAsync(async (req, res) => {
   user.resetTokenExpiry = Date.now() + 60 * 60 * 1000  // 1 hour from now
   await user.save({ validateBeforeSave: false })
 
-  const resetUrl = `${process.env.CLIENT_URL}/reset-password/${plainToken}`
+  const clientUrl = (req.headers.origin || process.env.CLIENT_URL || 'https://build-ledger-tracker.vercel.app').replace(/\/$/, '')
+  const resetUrl = `${clientUrl}/reset-password/${plainToken}`
 
   // Await the email so we can tell the user if it actually failed
   const result = await sendPasswordResetEmail(user.email, resetUrl)
