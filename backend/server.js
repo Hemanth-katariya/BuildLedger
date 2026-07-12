@@ -65,12 +65,12 @@ app.use(pinoHttp({ logger, autoLogging: process.env.NODE_ENV !== 'test' }))
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 const isProd = process.env.NODE_ENV === 'production'
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: isProd ? 200 : 5000,
+  windowMs: 15 * 60 * 1000, max: isProd ? 1000 : 5000,
   standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many requests, please try again later.' },
 })
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: isProd ? 20 : 5000,
+  windowMs: 15 * 60 * 1000, max: isProd ? 100 : 5000,
   standardHeaders: true, legacyHeaders: false,
   message: { status: 'error', message: 'Too many auth attempts, please try again later.' },
 })
