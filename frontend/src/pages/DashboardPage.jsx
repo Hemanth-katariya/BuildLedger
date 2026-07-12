@@ -24,8 +24,8 @@ export default function DashboardPage() {
     const load = async () => {
       setLoading(true)
       try {
-        await fetchProject(projectId)
-        const [anRes, exRes] = await Promise.all([
+        const [, anRes, exRes] = await Promise.all([
+          fetchProject(projectId),
           expensesApi.analytics(projectId),
           expensesApi.list({ projectId, limit: 5 }),
         ])

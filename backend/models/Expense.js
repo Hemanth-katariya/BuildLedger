@@ -29,9 +29,9 @@ const expenseSchema = new mongoose.Schema({
   deletedAt: { type: Date, default: null }
 }, { timestamps: true }); // Options block cleanly isolated here
 
-expenseSchema.index({ project: 1, date: -1 })
-expenseSchema.index({ project: 1, category: 1 })
-expenseSchema.index({ project: 1, personName: 1 })
+expenseSchema.index({ project: 1, deletedAt: 1, date: -1 })
+expenseSchema.index({ project: 1, deletedAt: 1, category: 1 })
+expenseSchema.index({ project: 1, deletedAt: 1, personName: 1 })
 
 /* Pre-query middleware to automatically exclude soft-deleted expenses */
 expenseSchema.pre(/^find/, function(next) {
