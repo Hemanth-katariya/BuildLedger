@@ -224,3 +224,9 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-tertiary);
 }
+
+/* ── Native Select & Option styling to prevent invisible text on Windows/Chrome ── */
+select option {
+  background-color: #111827; /* Matches --color-surface */
+  color: #f8fafc;            /* Matches --color-text-primary */
+}
