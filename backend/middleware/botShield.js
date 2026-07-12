@@ -33,8 +33,8 @@ const botShield = async (req, res, next) => {
         logs: [logLine],
         mouse_points: mousePoints
       }),
-      // Set a short timeout so security check never hangs the application
-      signal: AbortSignal.timeout(800)
+      // Set a short 300ms timeout so security check never hangs or delays requests
+      signal: AbortSignal.timeout(300)
     });
 
     if (!response.ok) {
