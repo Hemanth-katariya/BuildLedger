@@ -26,7 +26,7 @@ const documentSchema = new mongoose.Schema({
 documentSchema.index({ project: 1, category: 1 })
 documentSchema.index({ project: 1, createdAt: -1 })
 documentSchema.pre(/^find/, function(next) {
-  this.where({ isDeleted: false });
+  this.where({ isDeleted: { $ne: true } });
   next();
 });
 
