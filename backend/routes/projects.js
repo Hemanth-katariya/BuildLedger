@@ -54,7 +54,7 @@ router.get('/:projectId', protect, projectMember(), catchAsync(async (req, res) 
   await req.project.populate('members.user', 'name email')
 
   const agg = await Expense.aggregate([
-    { $match: { project: req.project._id } },
+    { $match: { project: req.project._id, deletedAt: null } },
     { $group: { _id: '$category', total: { $sum: '$amount' } } },
   ])
   const categoryTotals = Object.fromEntries(agg.map((a) => [a._id, a.total]))

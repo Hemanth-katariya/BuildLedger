@@ -62,13 +62,18 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
     throw new AppError('Amount must be a positive number', 400)
   }
 
+  const parsedDate = new Date(date)
+  if (isNaN(parsedDate.getTime())) {
+    throw new AppError('Invalid date format', 400)
+  }
+
   const expenseData = {
     project: req.project._id,
     addedBy: req.user._id,
     personName,
     amount: parsedAmount,
     category,
-    date: new Date(date),
+    date: parsedDate,
     notes,
     paymentMode,
     tags: tags ? JSON.parse(tags) : [],
@@ -104,9 +109,13 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
     if (isNaN(parsed) || parsed <= 0) throw new AppError('Amount must be a positive number', 400) // ✅ NEW
     expense.amount = parsed
   }
-  if (category)           expense.category    = category
-  if (date)               expense.date        = new Date(date)
-  if (notes !== undefined) expense.notes      = notes
+  if (category) expense.category = category
+  if (date) {
+    const parsedDate = new Date(date)
+    if (isNaN(parsedDate.getTime())) throw new AppError('Invalid date format', 400)
+    expense.date = parsedDate
+  }
+  if (notes !== undefined) expense.notes = notes
   if (paymentMode)        expense.paymentMode = paymentMode
   if (tags)               expense.tags        = JSON.parse(tags)
 
@@ -173,7 +182,7 @@ router.get('/analytics/:projectId', protect, projectMember(), catchAsync(async (
     Expense.aggregate([
       { $match: matchFilter },
       { $group: {
-        _id: { year: { $year: '$date' }, month: { $month: '$date' } },
+        _id: { year: { $year: { $toDate: '$date' } }, month: { $month: { $toDate: '$date' } } },
         total: { $sum: '$amount' }, count: { $sum: 1 },
       }},
       { $sort: { '_id.year': 1, '_id.month': 1 } },

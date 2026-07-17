@@ -7,15 +7,15 @@ const { catchAsync } = require('../middleware/errorHandler')
 // FIX: replaced inline membership check with projectMember middleware
 router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   const vendors = await Expense.aggregate([
-    { $match: { project: req.project._id } },
+    { $match: { project: req.project._id, deletedAt: null } },
     {
       $group: {
         _id: '$personName',
         totalPaid: { $sum: '$amount' },
         count: { $sum: 1 },
         categories: { $addToSet: '$category' },
-        lastPayment: { $max: '$date' },
-        firstPayment: { $min: '$date' },
+        lastPayment: { $max: { $toDate: '$date' } },
+        firstPayment: { $min: { $toDate: '$date' } },
       },
     },
     { $sort: { totalPaid: -1 } },
