@@ -24,15 +24,30 @@ export default function DashboardPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const [, anRes, exRes] = await Promise.all([
+        const [projRes, anRes, exRes] = await Promise.allSettled([
           fetchProject(projectId),
           expensesApi.analytics(projectId),
           expensesApi.list({ projectId, limit: 5 }),
         ])
-        setAnalytics(anRes.data)
-        setRecentExpenses(exRes.data.expenses)
-      } catch (err) { toast.error('Failed to load dashboard') }
-      finally { setLoading(false) }
+        if (projRes.status === 'rejected') {
+          console.error('Project fetch error:', projRes.reason)
+          toast.error('Failed to load project details')
+        }
+        if (anRes.status === 'fulfilled') {
+          setAnalytics(anRes.value.data)
+        } else {
+          console.error('Analytics fetch error:', anRes.reason)
+        }
+        if (exRes.status === 'fulfilled') {
+          setRecentExpenses(exRes.value.data.expenses)
+        } else {
+          console.error('Recent expenses fetch error:', exRes.reason)
+        }
+      } catch (err) {
+        toast.error('Failed to load dashboard')
+      } finally {
+        setLoading(false)
+      }
     }
     load()
   }, [projectId])
