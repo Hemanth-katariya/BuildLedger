@@ -16,13 +16,13 @@ export const PAYMENT_MODES = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Other']
 export const DOC_CATEGORIES = ['Floor Plan', 'Estimate', 'Contract', 'Receipt', 'Permit', 'Photo', 'Suggestion', 'Other']
 
 export const CATEGORY_COLORS = {
-  Labor:         { color: 'var(--cat-labor)',     bg: 'var(--cat-labor-bg)' },
-  Materials:     { color: 'var(--cat-materials)', bg: 'var(--cat-materials-bg)' },
-  Equipment:     { color: 'var(--cat-equipment)', bg: 'var(--cat-equipment-bg)' },
-  Transport:     { color: 'var(--cat-transport)', bg: 'var(--cat-transport-bg)' },
-  Permits:       { color: 'var(--cat-permits)',   bg: 'var(--cat-permits-bg)' },
-  Miscellaneous: { color: 'var(--cat-misc)',      bg: 'var(--cat-misc-bg)' },
+  Labor:         { color: '#a78bfa', bg: 'rgba(139, 92, 246, 0.15)' },
+  Materials:     { color: '#34d399', bg: 'rgba(16, 185, 129, 0.15)' },
+  Equipment:     { color: '#60a5fa', bg: 'rgba(59, 130, 246, 0.15)' },
+  Transport:     { color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.15)' },
+  Permits:       { color: '#f87171', bg: 'rgba(239, 68, 68, 0.15)' },
+  Miscellaneous: { color: '#9ca3af', bg: 'rgba(107, 114, 128, 0.15)' },
 }
 
-export const CHART_COLORS = ['#c8793a','#7c5cbf','#2d7a4f','#2563a8','#b45309','#9d9890']
+export const CHART_COLORS = ['#a78bfa', '#34d399', '#60a5fa', '#fbbf24', '#f87171', '#9ca3af', '#f59e0b', '#ec4899']
 export const getInitials = (name = '') => name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
