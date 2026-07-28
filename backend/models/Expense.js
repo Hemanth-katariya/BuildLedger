@@ -30,6 +30,7 @@ const expenseSchema = new mongoose.Schema({
 }, { timestamps: true }); // Options block cleanly isolated here
 
 expenseSchema.index({ project: 1, deletedAt: 1, date: -1 })
+expenseSchema.index({ project: 1, deletedAt: 1, createdAt: -1 })
 expenseSchema.index({ project: 1, deletedAt: 1, category: 1 })
 expenseSchema.index({ project: 1, deletedAt: 1, personName: 1 })
 

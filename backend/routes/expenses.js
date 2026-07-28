@@ -20,7 +20,7 @@ const sanitizeCsvCell = (value) => {
 router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   const {
     category, startDate, endDate, search,
-    page = 1, limit = 50, sortBy = 'date', sortOrder = 'desc',
+    page = 1, limit = 50, sortBy = 'createdAt', sortOrder = 'desc',
   } = req.query
 
   const filter = { project: req.project._id, deletedAt: null }
@@ -201,7 +201,7 @@ router.get('/analytics/:projectId', protect, projectMember(), catchAsync(async (
 router.get('/export/:projectId', protect, projectMember(), catchAsync(async (req, res) => {
   const expenses = await Expense.find({ project: req.project._id, deletedAt: null })
     .populate('addedBy', 'name')
-    .sort({ date: -1 })
+    .sort({ createdAt: -1 })
     .lean()
 
   const headers = ['Date', 'Person/Vendor', 'Category', 'Amount', 'Payment Mode', 'Added By', 'Notes']
