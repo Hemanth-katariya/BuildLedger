@@ -20,10 +20,12 @@ const sanitizeCsvCell = (value) => {
 router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   const {
     category, startDate, endDate, search,
-    page = 1, limit = 50, sortBy = 'date', sortOrder = 'desc',
+    page = 1, sortBy = 'createdAt', sortOrder = 'desc',
   } = req.query
+  const parsedPage  = Math.max(1, parseInt(page) || 1)
+  const parsedLimit = Math.max(1, Math.min(100, parseInt(req.query.limit) || 50))
 
-  const filter = { project: req.project._id, deletedAt: null }
+  const filter = { project: req.project._id, deletedAt: null, isDeleted: { $ne: true } }
   if (category) filter.category = category
   if (startDate || endDate) {
     filter.date = {}
@@ -37,16 +39,16 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   }
 
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 }
-  const skip = (parseInt(page) - 1) * parseInt(limit)
+  const skip = (parsedPage - 1) * parsedLimit
 
   const [expenses, total] = await Promise.all([
     Expense.find(filter)
       .populate('addedBy', 'name email')
-      .sort(sort).skip(skip).limit(parseInt(limit)).lean(),
+      .sort(sort).skip(skip).limit(parsedLimit).lean(),
     Expense.countDocuments(filter),
   ])
 
-  res.json({ status: 'success', expenses, total, page: parseInt(page), pages: Math.ceil(total / limit) })
+  res.json({ status: 'success', expenses, total, page: parsedPage, pages: Math.ceil(total / parsedLimit) })
 }))
 
 // ── POST /api/v1/expenses ─────────────────────────────────────────────────────
@@ -201,7 +203,7 @@ router.get('/analytics/:projectId', protect, projectMember(), catchAsync(async (
 router.get('/export/:projectId', protect, projectMember(), catchAsync(async (req, res) => {
   const expenses = await Expense.find({ project: req.project._id, deletedAt: null })
     .populate('addedBy', 'name')
-    .sort({ date: -1 })
+    .sort({ createdAt: -1 })
     .lean()
 
   const headers = ['Date', 'Person/Vendor', 'Category', 'Amount', 'Payment Mode', 'Added By', 'Notes']

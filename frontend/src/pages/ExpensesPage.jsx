@@ -50,7 +50,10 @@ export default function ExpensesPage() {
       setTotal(res.data.total)
       setPages(res.data.pages)
       setPage(p)
-    } catch { toast.error('Failed to load expenses') }
+    } catch (err) {
+      console.error('fetchExpenses error:', err.response?.data || err.message)
+      toast.error(err.response?.data?.message || 'Failed to load expenses')
+    }
     finally { setLoading(false) }
   }, [projectId, search, category, filterDate])
 

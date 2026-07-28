@@ -36,7 +36,7 @@ const projectMember = (roles = []) => catchAsync(async (req, res, next) => {
   if (!project) throw new AppError('Project not found', 404)
 
   const member = project.members.find(
-    (m) => m.user.toString() === req.user._id.toString()
+    (m) => (m.user._id || m.user).toString() === (req.user._id || req.user).toString()
   )
   if (!member) throw new AppError('You are not a member of this project', 403)
 

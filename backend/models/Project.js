@@ -22,7 +22,7 @@ const projectSchema = new mongoose.Schema({
 
 projectSchema.index({ 'members': 1, 'createdAt': -1 })
 projectSchema.pre(/^find/, function(next) {
-  this.where({ isDeleted: false });
+  this.where({ isDeleted: { $ne: true } });
   next();
 });
 
