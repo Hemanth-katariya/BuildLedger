@@ -21,6 +21,7 @@ export default function ExpensesPage() {
   const { currentProject } = useProjects()
   const [expenses, setExpenses] = useState([])
   const [total, setTotal] = useState(0)
+  const [totalAmount, setTotalAmount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
@@ -48,6 +49,7 @@ export default function ExpensesPage() {
       const res = await expensesApi.list(params)
       setExpenses(res.data.expenses)
       setTotal(res.data.total)
+      setTotalAmount(res.data.totalAmount || 0)
       setPages(res.data.pages)
       setPage(p)
     } catch (err) {
@@ -140,7 +142,7 @@ export default function ExpensesPage() {
         <div>
           <h1 className="text-[22px] font-bold tracking-tight text-text-primary">Expenses</h1>
           <p className="text-sm text-text-tertiary mt-0.5">
-            {total} entries · {formatCurrency(expenses.reduce((s, e) => s + e.amount, 0), currency)} shown
+            {total} entries found · Search Total: {formatCurrency(totalAmount, currency)} · ({formatCurrency(expenses.reduce((s, e) => s + e.amount, 0), currency)} on this page)
           </p>
         </div>
         <div className="flex gap-2">

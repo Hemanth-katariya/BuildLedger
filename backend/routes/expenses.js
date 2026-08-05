@@ -41,14 +41,20 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 }
   const skip = (parsedPage - 1) * parsedLimit
 
-  const [expenses, total] = await Promise.all([
+  const [expenses, stats] = await Promise.all([
     Expense.find(filter)
       .populate('addedBy', 'name email')
       .sort(sort).skip(skip).limit(parsedLimit).lean(),
-    Expense.countDocuments(filter),
+    Expense.aggregate([
+      { $match: filter },
+      { $group: { _id: null, count: { $sum: 1 }, totalAmount: { $sum: '$amount' } } }
+    ])
   ])
 
-  res.json({ status: 'success', expenses, total, page: parsedPage, pages: Math.ceil(total / parsedLimit) })
+  const total = stats[0]?.count || 0
+  const totalAmount = stats[0]?.totalAmount || 0
+
+  res.json({ status: 'success', expenses, total, totalAmount, page: parsedPage, pages: Math.ceil(total / parsedLimit) })
 }))
 
 // ── POST /api/v1/expenses ─────────────────────────────────────────────────────
