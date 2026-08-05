@@ -1,6 +1,10 @@
 // backend/utils/mailer.js
 const nodemailer = require('nodemailer')
+const dns        = require('dns')
 const logger = require('./logger')
+
+// Force Node.js to prefer IPv4 — Render (and many cloud hosts) don't support IPv6
+dns.setDefaultResultOrder('ipv4first')
 
 let transporter = null
 
@@ -36,6 +40,10 @@ const getTransporter = () => {
       rejectUnauthorized: false, // Prevents certificate chain errors on some servers
     },
     family: 4,                   // Force IPv4 to avoid IPv6 unreachable errors in cloud environments
+    // Belt-and-suspenders: custom DNS lookup that guarantees IPv4 resolution
+    lookup: (hostname, options, callback) => {
+      return dns.lookup(hostname, { ...options, family: 4 }, callback)
+    },
     connectionTimeout: 15000,    // 15s to establish TCP connection
     greetingTimeout:   15000,    // 15s to receive SMTP greeting
     socketTimeout:     20000,    // 20s for inactivity on the socket
