@@ -27,6 +27,7 @@ const getTransporter = () => {
     host,
     port,
     secure,
+    requireTLS: !secure,         // Force STARTTLS upgrade on port 587 (Gmail requires it)
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
@@ -34,7 +35,10 @@ const getTransporter = () => {
     tls: {
       rejectUnauthorized: false, // Prevents certificate chain errors on some servers
     },
-    family: 4, // Force IPv4 to avoid IPv6 unreachable errors in cloud environments
+    family: 4,                   // Force IPv4 to avoid IPv6 unreachable errors in cloud environments
+    connectionTimeout: 15000,    // 15s to establish TCP connection
+    greetingTimeout:   15000,    // 15s to receive SMTP greeting
+    socketTimeout:     20000,    // 20s for inactivity on the socket
   })
 
   return transporter
@@ -98,6 +102,8 @@ exports.sendPasswordResetEmail = async (to, resetUrl) => {
     logger.info({ to, messageId: info.messageId }, 'Password reset email sent successfully')
     return { sent: true, messageId: info.messageId }
   } catch (err) {
+    // Reset the cached transporter so the next attempt creates a fresh connection
+    transporter = null
     logger.error({ err: err.message, to }, 'Failed to send password reset email')
     return { sent: false, error: err.message }
   }
