@@ -25,7 +25,7 @@ const getTransporter = () => {
 
   const host = process.env.EMAIL_HOST || 'smtp.gmail.com'
   const port = parseInt(process.env.EMAIL_PORT || '465', 10)
-  const secure = port === 465
+  const secure = port === 465 || port === 2465
 
   transporter = nodemailer.createTransport({
     host,
