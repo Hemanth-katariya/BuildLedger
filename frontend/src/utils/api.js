@@ -62,6 +62,7 @@ export const expensesApi = {
   delete:   (id)        => api.delete(`/api/v1/expenses/${id}`),
   analytics:(projectId) => api.get(`/api/v1/expenses/analytics/${projectId}`),
   export:   (projectId) => api.get(`/api/v1/expenses/export/${projectId}`, { responseType: 'blob' }),
+  parseReceipt: (fd)    => api.post('/api/v1/expenses/parse-receipt', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
 }
 
 export const documentsApi = {

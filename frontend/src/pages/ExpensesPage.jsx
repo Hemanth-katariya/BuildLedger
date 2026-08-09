@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { useProjects } from '@/context/ProjectContext'
 import {
@@ -8,7 +8,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui'
 import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES, CATEGORY_COLORS } from '@/utils/helpers'
-import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt } from 'lucide-react'
+import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt, Sparkles } from 'lucide-react'
 import { expensesApi } from '@/utils/api'
 import toast from 'react-hot-toast'
 import { trackEvent } from '@/utils/analytics'
@@ -35,6 +35,8 @@ export default function ExpensesPage() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(null)
   const [deleteTargetId, setDeleteTargetId] = useState(null)
+  const [scanning, setScanning] = useState(false)
+  const fileInputRef = useRef(null)
 
   const fetchExpenses = useCallback(async (p = 1) => {
     setLoading(true)
@@ -114,6 +116,40 @@ export default function ExpensesPage() {
       fetchExpenses(page)
     } catch { toast.error('Failed to delete') }
     finally { setDeleting(null); setDeleteTargetId(null) }
+  }
+
+  const handleScanReceipt = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    
+    setScanning(true)
+    const toastId = toast.loading('Analyzing receipt with AI...')
+    try {
+      const fd = new FormData()
+      fd.append('receipt', file)
+      // Pass a dummy projectId because uploadReceipt middleware needs it
+      fd.append('projectId', projectId)
+      const res = await expensesApi.parseReceipt(fd)
+      
+      const { personName, amount, category, date, notes } = res.data.extractedData
+      
+      setForm(prev => ({
+        ...prev,
+        personName: personName || prev.personName,
+        amount: amount || prev.amount,
+        category: category || prev.category,
+        date: date || prev.date,
+        notes: notes || prev.notes,
+      }))
+      
+      setReceipt(file) // Auto-attach the receipt to the form
+      toast.success('Receipt scanned successfully!', { id: toastId })
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to scan receipt', { id: toastId })
+    } finally {
+      setScanning(false)
+      e.target.value = '' // Reset input
+    }
   }
 
   const handleExport = async () => {
@@ -285,7 +321,18 @@ export default function ExpensesPage() {
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit expense' : 'Add expense'}</DialogTitle>
+            <div className="flex items-center justify-between">
+              <DialogTitle>{editing ? 'Edit expense' : 'Add expense'}</DialogTitle>
+              {!editing && (
+                <div>
+                  <input type="file" accept="image/*,.pdf" className="hidden" ref={fileInputRef} onChange={handleScanReceipt} />
+                  <Button type="button" variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()} loading={scanning} className="bg-accent/10 text-accent hover:bg-accent/20 border-0 h-8">
+                    {!scanning && <Sparkles size={14} className="mr-1.5" />}
+                    Auto-fill with AI
+                  </Button>
+                </div>
+              )}
+            </div>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 mt-2">
             <div className="grid grid-cols-2 gap-3">

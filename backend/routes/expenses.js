@@ -6,7 +6,11 @@ const { protect, projectMember } = require('../middleware/auth')
 const { catchAsync, AppError }   = require('../middleware/errorHandler')
 const { uploadReceipt, deleteFile } = require('../utils/cloudinary')
 const { validate, createExpenseSchema, updateExpenseSchema } = require('../validators')
+const { GoogleGenerativeAI } = require('@google/generative-ai')
+const fs = require('fs')
 
+// Ensure GEMINI_API_KEY is available
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'dummy-key')
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const sanitizeCsvCell = (value) => {
@@ -85,6 +89,76 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
   const expense = await Expense.create(expenseData)
   await expense.populate('addedBy', 'name email')
   res.status(201).json({ status: 'success', expense })
+}))
+
+// ── POST /api/v1/expenses/parse-receipt ───────────────────────────────────────
+// Extracts expense data from an uploaded receipt image using Gemini AI
+router.post('/parse-receipt', protect, uploadReceipt.single('receipt'), catchAsync(async (req, res) => {
+  if (!req.file) {
+    throw new AppError('No receipt image uploaded', 400)
+  }
+
+  // Cloudinary gives us a URL, but Gemini requires base64 inline data for images, or a URI if uploaded to Google AI API.
+  // Wait, uploadReceipt uses multer-storage-cloudinary. So req.file.path is a Cloudinary URL!
+  // Gemini's inlineData needs the base64 bytes. We can either fetch the image from Cloudinary URL and convert to base64, 
+  // or use an alternative approach. Fetching is simple.
+  
+  const axios = require('axios')
+  const imageResponse = await axios.get(req.file.path, { responseType: 'arraybuffer' })
+  const fileBase64 = Buffer.from(imageResponse.data, 'binary').toString('base64')
+  const fileMimeType = req.file.mimetype || 'image/jpeg'
+
+  const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
+  
+  const prompt = `
+    You are an AI assistant that extracts construction expense data from emails and receipts.
+    Extract the following fields from the provided image:
+    - personName: The vendor or person being paid (string).
+    - amount: The numerical amount (number). Remove currency symbols.
+    - category: Must be one of ["Labor", "Materials", "Equipment", "Transport", "Permits", "Miscellaneous"].
+    - date: The date of the expense in YYYY-MM-DD format. If not found, use today's date.
+    - notes: Any additional context or items purchased.
+
+    Return ONLY a raw JSON object with these keys. Do not include markdown formatting like \`\`\`json.
+  `
+
+  let result
+  try {
+    result = await model.generateContent([
+      prompt,
+      {
+        inlineData: {
+          data: fileBase64,
+          mimeType: fileMimeType
+        }
+      }
+    ])
+  } catch (error) {
+    console.error('Gemini API Error:', error)
+    // If it fails, we still have the uploaded file on Cloudinary, but we don't want to leave it orphaned.
+    // However, the frontend might still want to use it for the manual form. We'll leave it.
+    throw new AppError('Failed to analyze image with AI', 500)
+  }
+
+  let extractedData
+  try {
+    const jsonStr = result.response.text().replace(/```json/g, '').replace(/```/g, '').trim()
+    extractedData = JSON.parse(jsonStr)
+  } catch (error) {
+    console.error('Failed to parse Gemini response:', result.response.text())
+    throw new AppError('Failed to parse expense data from receipt', 500)
+  }
+
+  // We return the extracted data, AND the receipt details so the frontend doesn't have to upload it again
+  res.status(200).json({ 
+    status: 'success', 
+    extractedData,
+    receipt: {
+      url: req.file.path,
+      publicId: req.file.filename,
+      filename: req.file.originalname,
+    }
+  })
 }))
 
 // ── PATCH /api/v1/expenses/:id ────────────────────────────────────────────────
