@@ -6,10 +6,27 @@ const api = axios.create({
   timeout: 30000,  // 30 second timeout for all requests
 })
 
-// Attach JWT to every request
+// Global mouse movement listener for bot detection telemetry
+if (typeof window !== 'undefined') {
+  window.__mouseTelemetry = []
+  window.addEventListener('mousemove', (e) => {
+    if (window.__mouseTelemetry.length < 85) {
+      window.__mouseTelemetry.push([e.clientX, e.clientY, Date.now()])
+    }
+  })
+}
+
+// Attach JWT to every request & inject bot detection telemetry for auth endpoints
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) config.headers.Authorization = `Bearer ${token}`
+  
+  if (config.url && (config.url.includes('/auth/login') || config.url.includes('/auth/register'))) {
+    if (config.data && typeof config.data === 'object') {
+      config.data.mouse_points = window.__mouseTelemetry || []
+      window.__mouseTelemetry = [] // Reset
+    }
+  }
   return config
 })
 
@@ -38,6 +55,7 @@ export const authApi = {
   login:          (data)           => api.post('/api/v1/auth/login', data),
   me:             ()               => api.get('/api/v1/auth/me'),
   updateMe:       (data)           => api.patch('/api/v1/auth/me', data),
+  deleteAccount:  ()               => api.delete('/api/v1/auth/me'),
   changePassword: (data)           => api.patch('/api/v1/auth/change-password', data),
   forgotPassword: (email)          => api.post('/api/v1/auth/forgot-password', { email }, { timeout: 60000 }),
   resetPassword:  (token, password)=> api.post(`/api/v1/auth/reset-password/${token}`, { password }),
@@ -45,7 +63,7 @@ export const authApi = {
 }
 
 export const projectsApi = {
-  list:             ()               => api.get('/api/v1/projects'),
+  list:             (params)         => api.get('/api/v1/projects', { params }),
   get:              (id)             => api.get(`/api/v1/projects/${id}`),
   create:           (data)           => api.post('/api/v1/projects', data),
   update:           (id, data)       => api.patch(`/api/v1/projects/${id}`, data),
@@ -53,6 +71,7 @@ export const projectsApi = {
   regenerateInvite: (id)             => api.post(`/api/v1/projects/${id}/regenerate-invite`),
   removeMember:     (pid, uid)       => api.delete(`/api/v1/projects/${pid}/members/${uid}`),
   archive:          (id)             => api.patch(`/api/v1/projects/${id}/archive`),
+  unarchive:        (id)             => api.patch(`/api/v1/projects/${id}/unarchive`),
 }
 
 export const expensesApi = {

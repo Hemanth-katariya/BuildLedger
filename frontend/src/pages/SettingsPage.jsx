@@ -6,7 +6,7 @@ import {
   Button, Input, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter,
   Avatar, AvatarFallback, Badge, Spinner, SelectField, Separator,
 } from '@/components/ui'
-import { Copy, RefreshCw, UserMinus, Trash2 } from 'lucide-react'
+import { Copy, RefreshCw, UserMinus, Trash2, Shield, User, ArchiveRestore, Eye, EyeOff } from 'lucide-react'
 import { projectsApi, authApi } from '@/utils/api'
 import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
@@ -14,18 +14,27 @@ import toast from 'react-hot-toast'
 export default function SettingsPage() {
   const { projectId } = useParams()
   const { currentProject, fetchProject, updateProject } = useProjects()
-  const { user, updateUser } = useAuth()
+  const { user } = useAuth()
   const navigate = useNavigate()
 
   const [pForm, setPForm] = useState({ name: '', description: '', location: '', budget: '', currency: 'INR' })
-  const [profileForm, setProfileForm] = useState({ name: '' })
-  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' })
   const [saving, setSaving] = useState(false)
-  const [savingProfile, setSavingProfile] = useState(false)
-  const [savingPw, setSavingPw] = useState(false)
   const [inviteCode, setInviteCode] = useState('')
   const [regenerating, setRegenerating] = useState(false)
   const [role, setRole] = useState('member')
+
+  // User Profile & Security States
+  const [userName, setUserName] = useState(user?.name || '')
+  const [savingName, setSavingName] = useState(false)
+  const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
+  const [showPwd, setShowPwd] = useState(false)
+  const [savingPwd, setSavingPwd] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [deletingAcc, setDeletingAcc] = useState(false)
+
+  useEffect(() => {
+    if (user?.name) setUserName(user.name)
+  }, [user?.name])
 
   useEffect(() => {
     fetchProject(projectId).then(({ project, role: r }) => {
@@ -33,8 +42,7 @@ export default function SettingsPage() {
       setInviteCode(project.inviteCode)
       setRole(r)
     })
-    setProfileForm({ name: user?.name || '' })
-  }, [projectId, user])
+  }, [projectId])
 
   const handleSaveProject = async (e) => {
     e.preventDefault(); setSaving(true)
@@ -43,26 +51,6 @@ export default function SettingsPage() {
       toast.success('Project updated')
     } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
     finally { setSaving(false) }
-  }
-
-  const handleSaveProfile = async (e) => {
-    e.preventDefault(); setSavingProfile(true)
-    try {
-      const res = await authApi.updateMe({ name: profileForm.name })
-      updateUser(res.data.user)
-      toast.success('Profile updated')
-    } catch { toast.error('Failed to update profile') }
-    finally { setSavingProfile(false) }
-  }
-
-  const handleChangePassword = async (e) => {
-    e.preventDefault(); setSavingPw(true)
-    try {
-      await authApi.changePassword(pwForm)
-      toast.success('Password changed')
-      setPwForm({ currentPassword: '', newPassword: '' })
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
-    finally { setSavingPw(false) }
   }
 
   const copyInvite = () => { navigator.clipboard.writeText(inviteCode); toast.success('Invite code copied!') }
@@ -88,12 +76,60 @@ export default function SettingsPage() {
   }
 
   const archiveProject = async () => {
-    if (!confirm('Archive this project? Data is preserved but it will be hidden from your dashboard.')) return
+    if (!confirm('Archive this project? Data is preserved but it will be hidden from your active dashboard.')) return
     try {
       await projectsApi.archive(projectId)
-      toast.success('Project archived')
-      navigate('/projects')
-    } catch { toast.error('Failed') }
+      toast.success('Project archived successfully')
+      window.location.reload()
+    } catch { toast.error('Failed to archive project') }
+  }
+
+  const unarchiveProjectHandler = async () => {
+    try {
+      await projectsApi.unarchive(projectId)
+      toast.success('Project unarchived successfully')
+      window.location.reload()
+    } catch { toast.error('Failed to unarchive project') }
+  }
+
+  const handleUpdateProfile = async (e) => {
+    e.preventDefault()
+    if (!userName.trim()) return toast.error('Full name is required')
+    setSavingName(true)
+    try {
+      await authApi.updateProfile({ name: userName.trim() })
+      toast.success('Profile name updated successfully')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update profile')
+    } finally { setSavingName(false) }
+  }
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault()
+    if (!pwdForm.currentPassword || !pwdForm.newPassword) return toast.error('Please fill all password fields')
+    if (pwdForm.newPassword !== pwdForm.confirmPassword) return toast.error('New passwords do not match')
+    if (pwdForm.newPassword.length < 6) return toast.error('New password must be at least 6 characters')
+    setSavingPwd(true)
+    try {
+      await authApi.changePassword({ currentPassword: pwdForm.currentPassword, newPassword: pwdForm.newPassword })
+      toast.success('Password changed successfully')
+      setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to change password')
+    } finally { setSavingPwd(false) }
+  }
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirm !== 'DELETE') return toast.error('Please type DELETE to confirm')
+    setDeletingAcc(true)
+    try {
+      await authApi.deleteAccount({ confirmation: 'DELETE' })
+      toast.success('Account deleted successfully')
+      navigate('/login')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete account')
+      setDeletingAcc(false)
+    }
   }
 
   if (!currentProject) return (
@@ -214,55 +250,143 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Your profile */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-[15px]">Your profile</CardTitle>
-          <CardDescription>Update your personal information.</CardDescription>
+      {/* Account Profile Settings */}
+      <Card className="border-white/10 bg-surface-2/40">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[15px] text-white flex items-center gap-2">
+            <User size={16} className="text-accent" />
+            Account Profile Settings
+          </CardTitle>
+          <CardDescription>
+            Update your display name. Email address is permanent for security.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSaveProfile} className="space-y-4">
-            <Input label="Name" value={profileForm.name} onChange={e => setProfileForm({ name: e.target.value })} required />
-            <Input label="Email" value={user?.email || ''} disabled className="opacity-60" />
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" loading={savingProfile}>Update profile</Button>
-            </div>
-          </form>
-        </CardContent>
+        <form onSubmit={handleUpdateProfile}>
+          <CardContent className="space-y-4">
+            <Input
+              label="Full Name"
+              value={userName}
+              onChange={e => setUserName(e.target.value)}
+              placeholder="Your Full Name"
+              required
+            />
+            <Input
+              label="Email Address (Read-Only)"
+              value={user?.email || ''}
+              disabled
+              className="opacity-60"
+            />
+          </CardContent>
+          <CardFooter className="pt-0">
+            <Button type="submit" size="sm" loading={savingName}>Save Profile</Button>
+          </CardFooter>
+        </form>
       </Card>
 
-      {/* Change password */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-[15px]">Change password</CardTitle>
-          <CardDescription>Update your account password.</CardDescription>
+      {/* Security / Password Change */}
+      <Card className="border-white/10 bg-surface-2/40">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-[15px] text-white flex items-center gap-2">
+            <Shield size={16} className="text-accent" />
+            Change Account Password
+          </CardTitle>
+          <CardDescription>
+            Ensure your account uses a strong, unique password.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <Input label="Current password" type="password" value={pwForm.currentPassword} onChange={e => setPwForm(p => ({ ...p, currentPassword: e.target.value }))} required />
-            <Input label="New password (min 6 chars)" type="password" value={pwForm.newPassword} onChange={e => setPwForm(p => ({ ...p, newPassword: e.target.value }))} required minLength={6} />
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" loading={savingPw}>Change password</Button>
+        <form onSubmit={handleChangePassword}>
+          <CardContent className="space-y-4">
+            <div className="relative">
+              <Input
+                label="Current Password"
+                type={showPwd ? 'text' : 'password'}
+                value={pwdForm.currentPassword}
+                onChange={e => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd(!showPwd)}
+                className="absolute right-3 top-[34px] text-text-tertiary hover:text-white"
+              >
+                {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
-          </form>
-        </CardContent>
+            <Input
+              label="New Password"
+              type={showPwd ? 'text' : 'password'}
+              value={pwdForm.newPassword}
+              onChange={e => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
+              placeholder="Min. 6 characters"
+            />
+            <Input
+              label="Confirm New Password"
+              type={showPwd ? 'text' : 'password'}
+              value={pwdForm.confirmPassword}
+              onChange={e => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}
+              placeholder="Repeat new password"
+            />
+          </CardContent>
+          <CardFooter className="pt-0">
+            <Button type="submit" size="sm" loading={savingPwd}>Change Password</Button>
+          </CardFooter>
+        </form>
       </Card>
 
-      {/* Danger zone */}
+      {/* Project Danger zone */}
       {role === 'owner' && (
         <Card className="border-danger/30">
           <CardHeader>
-            <CardTitle className="text-[15px] text-danger">Danger zone</CardTitle>
-            <CardDescription>Archiving will hide this project from your dashboard. All data is preserved.</CardDescription>
+            <CardTitle className="text-[15px] text-danger">Project Lifecycle & Archive</CardTitle>
+            <CardDescription>
+              {currentProject?.isArchived
+                ? 'This project is currently archived. You can restore it to your active dashboard.'
+                : 'Archiving will hide this project from your active dashboard. All data is preserved.'}
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button variant="destructive" size="sm" onClick={archiveProject}>
-              <Trash2 size={14} className="mr-1.5" />
-              Archive project
-            </Button>
+            {currentProject?.isArchived ? (
+              <Button variant="outline" size="sm" onClick={unarchiveProjectHandler} className="border-accent text-accent hover:bg-accent/10">
+                <ArchiveRestore size={14} className="mr-1.5" />
+                Unarchive Project
+              </Button>
+            ) : (
+              <Button variant="destructive" size="sm" onClick={archiveProject}>
+                <Trash2 size={14} className="mr-1.5" />
+                Archive Project
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
+
+      {/* Account Danger Zone */}
+      <Card className="border-danger/30">
+        <CardHeader>
+          <CardTitle className="text-[15px] text-danger">Account Danger Zone</CardTitle>
+          <CardDescription>
+            Permanently delete your user account. Type DELETE below to confirm.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Input
+            value={deleteConfirm}
+            onChange={e => setDeleteConfirm(e.target.value)}
+            placeholder="Type DELETE to confirm"
+            className="border-danger/40 focus:border-danger"
+          />
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={handleDeleteAccount}
+            disabled={deleteConfirm !== 'DELETE'}
+            loading={deletingAcc}
+          >
+            <Trash2 size={14} className="mr-1.5" />
+            Delete User Account
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   )
 }
