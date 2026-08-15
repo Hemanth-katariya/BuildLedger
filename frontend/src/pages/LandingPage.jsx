@@ -56,8 +56,8 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* ── Navbar ── */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? 'glass border-b border-border shadow-sm' : 'bg-transparent'
+      <nav className={`fixed top-0 left-0 right-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-300 ${
+        scrolled ? 'glass shadow-sm' : 'bg-transparent'
       }`}>
         <div className="max-w-7xl mx-auto flex items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2.5">
