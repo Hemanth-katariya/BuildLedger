@@ -18,7 +18,7 @@ const CAT_BADGE = { Labor:'labor', Materials:'materials', Equipment:'equipment',
 
 export default function ExpensesPage() {
   const { projectId } = useParams()
-  const { currentProject } = useProjects()
+  const { currentProject, fetchProject } = useProjects()
   const [expenses, setExpenses] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -36,6 +36,7 @@ export default function ExpensesPage() {
   const [deleting, setDeleting] = useState(null)
   const [deleteTargetId, setDeleteTargetId] = useState(null)
   const [scanning, setScanning] = useState(false)
+  const [reviewing, setReviewing] = useState(null)
   const fileInputRef = useRef(null)
 
   const fetchExpenses = useCallback(async (p = 1) => {
@@ -56,6 +57,23 @@ export default function ExpensesPage() {
   }, [projectId, search, category, startDate, endDate])
 
   useEffect(() => { fetchExpenses(1) }, [fetchExpenses])
+  useEffect(() => { fetchProject(projectId).catch(() => {}) }, [projectId, fetchProject])
+
+  const canReview = ['owner', 'admin'].includes(currentProject?.memberRole)
+
+  const handleReview = async (id, approvalStatus) => {
+    const rejectionReason = approvalStatus === 'rejected'
+      ? window.prompt('Why is this expense being rejected?') : undefined
+    if (approvalStatus === 'rejected' && !rejectionReason?.trim()) return
+    setReviewing(id)
+    try {
+      await expensesApi.review(id, { approvalStatus, rejectionReason })
+      toast.success(approvalStatus === 'approved' ? 'Expense approved' : 'Expense rejected')
+      fetchExpenses(page)
+      fetchProject(projectId)
+    } catch (err) { toast.error(err.response?.data?.message || 'Unable to review expense') }
+    finally { setReviewing(null) }
+  }
 
   const openAdd = () => {
     setEditing(null)
@@ -237,6 +255,7 @@ export default function ExpensesPage() {
                 <TableHead className="w-[100px]">Date</TableHead>
                 <TableHead>Vendor / Person</TableHead>
                 <TableHead className="w-[110px]">Category</TableHead>
+                <TableHead className="w-[90px]">Status</TableHead>
                 <TableHead className="w-[90px]">Mode</TableHead>
                 <TableHead className="w-[80px]">By</TableHead>
                 <TableHead className="w-[110px] text-right">Amount</TableHead>
@@ -254,6 +273,11 @@ export default function ExpensesPage() {
                   <TableCell>
                     <Badge variant={CAT_BADGE[e.category] || 'secondary'}>{e.category}</Badge>
                   </TableCell>
+                  <TableCell>
+                    <Badge variant={e.approvalStatus === 'approved' ? 'success' : e.approvalStatus === 'rejected' ? 'danger' : 'warning'}>
+                      {e.approvalStatus || 'approved'}
+                    </Badge>
+                  </TableCell>
                   <TableCell className="text-xs text-text-tertiary">{e.paymentMode}</TableCell>
                   <TableCell className="text-xs text-text-tertiary">{e.addedBy?.name?.split(' ')[0]}</TableCell>
                   <TableCell className="text-right">
@@ -268,6 +292,14 @@ export default function ExpensesPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-1 justify-end">
+                      {canReview && e.approvalStatus === 'pending' && (
+                        <>
+                          <button onClick={() => handleReview(e._id, 'approved')} disabled={reviewing === e._id} title="Approve"
+                            className="px-1.5 text-xs rounded-md text-success hover:bg-success-light border-0 bg-transparent cursor-pointer disabled:opacity-50">Approve</button>
+                          <button onClick={() => handleReview(e._id, 'rejected')} disabled={reviewing === e._id} title="Reject"
+                            className="px-1.5 text-xs rounded-md text-danger hover:bg-danger-light border-0 bg-transparent cursor-pointer disabled:opacity-50">Reject</button>
+                        </>
+                      )}
                       <button onClick={() => openEdit(e)} className="p-1.5 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-2 transition-colors bg-transparent border-none cursor-pointer">
                         <Pencil size={13} />
                       </button>
@@ -308,7 +340,7 @@ export default function ExpensesPage() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Delete expense</DialogTitle>
-            <DialogDescription>This expense will be removed permanently. Continue?</DialogDescription>
+            <DialogDescription>This expense will be moved to the recovery bin. Continue?</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDeleteTargetId(null)}>Cancel</Button>

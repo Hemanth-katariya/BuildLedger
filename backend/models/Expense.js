@@ -23,6 +23,16 @@ const expenseSchema = new mongoose.Schema({
     default: 'Cash',
   },
   tags: [{ type: String, trim: true, maxlength: 50 }],
+  // Members submit expenses for review; records created before this field
+  // existed are treated as approved by reporting queries.
+  approvalStatus: {
+    type: String,
+    enum: ['pending', 'approved', 'rejected'],
+    default: 'approved',
+  },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  reviewedAt: { type: Date, default: null },
+  rejectionReason: { type: String, trim: true, maxlength: 500 },
   
   /* Professional Tracking for Soft Deletes */
   isDeleted: { type: Boolean, default: false },
@@ -32,6 +42,7 @@ const expenseSchema = new mongoose.Schema({
 expenseSchema.index({ project: 1, date: -1 })
 expenseSchema.index({ project: 1, category: 1 })
 expenseSchema.index({ project: 1, personName: 1 })
+expenseSchema.index({ project: 1, isDeleted: 1, approvalStatus: 1, date: -1 })
 
 /* Pre-query middleware to automatically exclude soft-deleted expenses */
 expenseSchema.pre(/^find/, function(next) {
