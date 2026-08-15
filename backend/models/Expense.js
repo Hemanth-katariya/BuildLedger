@@ -46,7 +46,7 @@ expenseSchema.index({ project: 1, isDeleted: 1, approvalStatus: 1, date: -1 })
 
 /* Pre-query middleware to automatically exclude soft-deleted expenses */
 expenseSchema.pre(/^find/, function(next) {
-  this.where({ isDeleted: false });
+  this.where({ isDeleted: { $ne: true } });
   next();
 });
 

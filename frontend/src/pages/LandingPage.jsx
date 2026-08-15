@@ -1,45 +1,13 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { motion, useInView } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
 import {
-  HardHat, Mail, LayoutDashboard, FileText, ArrowRight, CheckCircle2,
-  Zap, Shield, BarChart3, Users, ChevronRight
+  HardHat, ArrowRight, Zap, CheckCircle2, Shield,
+  BarChart3, FileText, Mail, Users, ArrowUpRight, Lock, DollarSign
 } from 'lucide-react'
 import { Button } from '@/components/ui'
 import heroDashboard from '@/assets/images/hero-dashboard.png'
-
-/* ── Animated Counter ── */
-function AnimatedCounter({ target, suffix = '', prefix = '' }) {
-  const [count, setCount] = useState(0)
-  const ref = useRef(null)
-  const inView = useInView(ref, { once: true })
-
-  useEffect(() => {
-    if (!inView) return
-    let start = 0
-    const duration = 2000
-    const step = target / (duration / 16)
-    const timer = setInterval(() => {
-      start += step
-      if (start >= target) { setCount(target); clearInterval(timer) }
-      else setCount(Math.floor(start))
-    }, 16)
-    return () => clearInterval(timer)
-  }, [inView, target])
-
-  return <span ref={ref}>{prefix}{count.toLocaleString('en-IN')}{suffix}</span>
-}
-
-/* ── Stagger animation variants ── */
-const container = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.15 } }
-}
-const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' } }
-}
 
 export default function LandingPage() {
   const { user } = useAuth()
@@ -54,6 +22,7 @@ export default function LandingPage() {
   if (user) return <Navigate to="/projects" replace />
 
   return (
+<<<<<<< HEAD
     <div className="min-h-screen bg-background">
       {/* ── Navbar ── */}
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-300 ${
@@ -63,327 +32,354 @@ export default function LandingPage() {
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-9 h-9 bg-accent rounded-xl flex items-center justify-center shadow-glow">
               <HardHat size={20} className="text-white" />
+=======
+    <div className="min-h-screen bg-background text-text-primary selection:bg-accent selection:text-black">
+      {/* ── Top Navigation Bar ── */}
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+          scrolled ? 'glass border-b border-white/10 shadow-lg py-3' : 'bg-transparent py-5'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 bg-accent rounded-xl flex items-center justify-center shadow-glow group-hover:scale-105 transition-transform">
+              <HardHat size={22} className="text-black stroke-[2.5]" />
             </div>
-            <span className="text-xl font-bold text-text-primary tracking-tight">BuildLedger</span>
+            <div className="flex flex-col">
+              <span className="text-xl font-bold tracking-tight text-white">BuildLedger</span>
+              <span className="text-[10px] uppercase tracking-widest text-text-tertiary font-mono -mt-1">Construction OS</span>
+>>>>>>> 10f51c152c1a913c129cc5a5ef25dd263d91f121
+            </div>
           </Link>
 
-          <div className="hidden md:flex items-center gap-8">
-            <a href="#features" className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors">Features</a>
-            <a href="#how-it-works" className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors">How it works</a>
-            <a href="#stats" className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors">Results</a>
-          </div>
+          <nav className="hidden md:flex items-center gap-8">
+            <a href="#features" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
+              Features
+            </a>
+            <a href="#how-it-works" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
+              Workflow
+            </a>
+            <a href="#stats" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
+              Scale
+            </a>
+          </nav>
 
           <div className="flex items-center gap-3">
             <Link to="/login">
-              <Button variant="ghost" size="sm">Login</Button>
+              <Button variant="ghost" className="text-text-secondary hover:text-white">
+                Log In
+              </Button>
             </Link>
             <Link to="/register">
-              <Button size="sm">Get Started <ArrowRight size={14} /></Button>
+              <Button className="bg-accent hover:bg-accent-dark text-black font-semibold shadow-glow px-5">
+                Get Started <ArrowRight size={16} className="ml-1" />
+              </Button>
             </Link>
           </div>
         </div>
-      </nav>
+      </header>
 
       {/* ── Hero Section ── */}
-      <section className="relative pt-32 pb-20 overflow-hidden grid-pattern">
-        {/* Background glow */}
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-1/4 w-80 h-80 bg-accent/5 rounded-full blur-3xl pointer-events-none" />
+      <section className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden grid-pattern">
+        {/* Ambient Backlighting */}
+        <div className="absolute top-20 left-1/4 w-[450px] h-[450px] bg-accent/15 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute top-60 right-10 w-[350px] h-[350px] bg-blue-500/10 rounded-full blur-[100px] pointer-events-none" />
 
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            {/* Left content */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: 'easeOut' }}
-              className="space-y-8"
-            >
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-accent/10 border border-accent/20">
+        <div className="max-w-7xl mx-auto px-6 relative z-10">
+          <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            {/* Left Hero Copy */}
+            <div className="lg:col-span-6 space-y-8">
+              <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-surface border border-white/10 text-xs font-semibold text-accent tracking-wide uppercase">
                 <Zap size={14} className="text-accent" />
-                <span className="text-sm font-medium text-accent">AI-Powered Expense Tracking</span>
+                <span>AI-Powered Construction Tracker</span>
               </div>
 
-              <h1 className="text-5xl lg:text-6xl font-extrabold leading-[1.1] tracking-tight text-text-primary">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] text-white">
                 Build Smarter.{' '}
-                <span className="gradient-text">Track Every Rupee.</span>
+                <span className="gradient-text block mt-1">Track Every Rupee.</span>
               </h1>
 
-              <p className="text-lg text-text-secondary max-w-lg leading-relaxed">
-                Ditch the complicated spreadsheets. BuildLedger helps you manage construction costs with
-                automated receipt parsing and intuitive dashboards.
+              <p className="text-lg text-text-secondary max-w-xl leading-relaxed">
+                Replace cluttered spreadsheets with an architectural expense ledger. Automated receipt OCR parsing, live budget analytics, and team collaboration—built for builders, individual owners, and construction teams.
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
                 <Link to="/register">
-                  <Button size="xl" className="shadow-glow">
-                    Start for free <ArrowRight size={18} />
+                  <Button size="lg" className="w-full sm:w-auto bg-accent hover:bg-accent-dark text-black font-bold px-8 h-12 shadow-glow text-base">
+                    Start Tracking Free <ArrowRight size={18} className="ml-2" />
                   </Button>
                 </Link>
-                <a href="#how-it-works">
-                  <Button variant="outline" size="xl">
-                    See how it works
+                <a href="#how-it-works" className="w-full sm:w-auto">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto border-white/15 hover:bg-surface text-white h-12 px-7 text-base">
+                    See How It Works
                   </Button>
                 </a>
               </div>
 
-              <div className="flex items-center gap-6 pt-2">
+              <div className="pt-4 flex flex-wrap items-center gap-6 border-t border-white/10">
                 <div className="flex items-center gap-2 text-sm text-text-secondary">
                   <CheckCircle2 size={16} className="text-success" />
-                  Free forever plan
+                  <span>Free Forever Plan</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-text-secondary">
                   <CheckCircle2 size={16} className="text-success" />
-                  No credit card needed
+                  <span>No Credit Card Needed</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-text-secondary">
+                  <Shield size={16} className="text-accent" />
+                  <span>Bank-Grade Security</span>
                 </div>
               </div>
-            </motion.div>
+            </div>
 
-            {/* Right: Dashboard mockup */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.2, ease: 'easeOut' }}
-              className="relative hidden lg:block"
-            >
-              <div className="animate-float">
-                <img
-                  src={heroDashboard}
-                  alt="BuildLedger Dashboard Preview"
-                  className="w-full rounded-2xl shadow-xl border border-border/50"
-                />
+            {/* Right Hero Preview Card */}
+            <div className="lg:col-span-6">
+              <div className="relative rounded-2xl p-2.5 bg-gradient-to-b from-white/15 to-white/5 border border-white/10 shadow-2xl">
+                <div className="rounded-xl overflow-hidden bg-surface border border-white/10 relative">
+                  <div className="flex items-center justify-between px-4 py-3 bg-surface-2 border-b border-white/10">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full bg-danger/70" />
+                      <div className="w-3 h-3 rounded-full bg-warning/70" />
+                      <div className="w-3 h-3 rounded-full bg-success/70" />
+                    </div>
+                    <span className="text-xs font-mono text-text-tertiary">app.buildledger.in/projects/metro-tower</span>
+                    <div className="w-16" />
+                  </div>
+                  <img
+                    src={heroDashboard}
+                    alt="BuildLedger Dashboard Interface"
+                    className="w-full h-auto block"
+                  />
+                </div>
               </div>
-              {/* Floating stat card */}
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.8, duration: 0.5 }}
-                className="absolute -bottom-6 -left-6 glass rounded-xl p-4 border border-border shadow-lg"
-              >
-                <p className="text-xs text-text-secondary font-medium">Total Tracked</p>
-                <p className="text-2xl font-bold text-accent">₹50 Cr+</p>
-              </motion.div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ── Trusted By ── */}
-      <section className="py-12 border-y border-border bg-surface">
-        <div className="max-w-5xl mx-auto px-6 text-center">
-          <p className="text-sm font-medium text-text-tertiary tracking-wide uppercase">
-            Trusted by 500+ contractors and builders across India
-          </p>
+      {/* ── Key Metrics & Scale Section ── */}
+      <section id="stats" className="py-16 border-y border-white/10 bg-surface/50">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {[
+              { label: 'Capital Tracked', value: '₹50 Cr+', desc: 'Across active Indian sites' },
+              { label: 'Active Projects', value: '500+', desc: 'Commercial & residential' },
+              { label: 'Invoices Parsed', value: '10,000+', desc: 'Via AI receipt OCR' },
+              { label: 'Budget Accuracy', value: '99.4%', desc: 'Real-time variance alerts' },
+            ].map((stat, idx) => (
+              <div
+                key={idx}
+                className="bg-surface border border-white/10 rounded-2xl p-6 flex flex-col justify-between hover:border-white/20 transition-colors"
+              >
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-text-tertiary mb-2">
+                    {stat.label}
+                  </p>
+                  <p className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                    {stat.value}
+                  </p>
+                </div>
+                <p className="text-xs text-text-secondary mt-3 font-mono">
+                  {stat.desc}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* ── Features ── */}
+      {/* ── Features Grid ── */}
       <section id="features" className="py-24 bg-background">
-        <div className="max-w-6xl mx-auto px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-3xl lg:text-4xl font-bold text-text-primary mb-4">
-              Everything you need to{' '}
-              <span className="gradient-text">manage costs</span>
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+            <span className="text-xs font-mono uppercase tracking-widest text-accent font-semibold">
+              Comprehensive Financial Control
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+              Everything required to run sites on budget
             </h2>
-            <p className="text-lg text-text-secondary max-w-2xl mx-auto">
-              From AI-powered receipt scanning to real-time analytics — BuildLedger gives you complete control over your construction finances.
+            <p className="text-base sm:text-lg text-text-secondary">
+              Every feature designed from the ground up for builders, individual owners, site engineers, and project accountants.
             </p>
-          </motion.div>
+          </div>
 
-          <motion.div
-            variants={container}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            className="grid md:grid-cols-3 gap-8"
-          >
+          <div className="grid md:grid-cols-3 gap-8">
             {[
               {
                 icon: Mail,
-                color: 'bg-cat-materials-bg text-cat-materials',
-                title: 'Email to Expense',
-                desc: 'Never type an expense manually again. Forward an email or receipt photo, and our AI extracts vendor, amount, and category instantly.',
+                title: 'Instant Email Receipt OCR',
+                desc: 'Forward material vendor invoices directly to your project inbox. AI automatically extracts line items, quantities, GST, and totals.',
+                badge: 'Automated Input'
               },
               {
-                icon: LayoutDashboard,
-                color: 'bg-cat-equipment-bg text-cat-equipment',
-                title: 'Beautiful Dashboards',
-                desc: 'Track everything at a glance. Real-time charts for categories, vendors, and monthly trends to keep your budgets under control.',
+                icon: BarChart3,
+                title: 'Real-Time Cost vs. Budget',
+                desc: 'Monitor labor, steel, concrete, and equipment spend against allocated budgets. Receive automatic alerts before overruns occur.',
+                badge: 'Live Analytics'
               },
               {
                 icon: FileText,
-                color: 'bg-cat-labor-bg text-cat-labor',
-                title: 'Document Management',
-                desc: 'Store permits, contracts, and invoices alongside your expenses. Find what you need instantly without hunting through chats.',
+                title: 'Site Vault & Permits',
+                desc: 'Store architectural blueprints, vendor contracts, vendor receipts, and municipal permits in one searchable repository.',
+                badge: 'Document Vault'
+              },
+              {
+                icon: Users,
+                title: 'Multi-Role Collaboration',
+                desc: 'Assign site managers to upload daily labor sheets while keeping financial controls restricted to project directors.',
+                badge: 'Team Access'
+              },
+              {
+                icon: Lock,
+                title: 'Bank-Grade Audit Trail',
+                desc: 'Every transaction change, receipt upload, and approval timestamp is recorded in an immutable project audit ledger.',
+                badge: '100% Traceable'
+              },
+              {
+                icon: DollarSign,
+                title: 'One-Click CSV & Excel Export',
+                desc: 'Export clean, audit-ready expense tables formatted specifically for chartered accountants and statutory compliance.',
+                badge: 'CA Ready'
               },
             ].map((f, i) => (
-              <motion.div
+              <div
                 key={i}
-                variants={fadeUp}
-                className="group relative bg-surface rounded-2xl border border-border p-8 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-accent/20 gradient-border"
+                className="group bg-surface border border-white/10 rounded-2xl p-8 flex flex-col justify-between hover:border-accent/40 transition-all duration-300 shadow-lg hover:shadow-glow/10"
               >
-                <div className={`w-14 h-14 rounded-xl ${f.color} flex items-center justify-center mb-6 transition-transform duration-300 group-hover:scale-110`}>
-                  <f.icon size={26} />
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="w-12 h-12 rounded-xl bg-surface-2 border border-white/10 flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-black transition-colors">
+                      <f.icon size={22} />
+                    </div>
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-text-tertiary px-3 py-1 rounded-full bg-surface-2 border border-white/5">
+                      {f.badge}
+                    </span>
+                  </div>
+
+                  <h3 className="text-xl font-bold text-white group-hover:text-accent transition-colors">
+                    {f.title}
+                  </h3>
+
+                  <p className="text-sm text-text-secondary leading-relaxed">
+                    {f.desc}
+                  </p>
                 </div>
-                <h3 className="text-xl font-bold text-text-primary mb-3">{f.title}</h3>
-                <p className="text-text-secondary leading-relaxed">{f.desc}</p>
-              </motion.div>
+
+                <div className="pt-6 mt-6 border-t border-white/5 flex items-center gap-1 text-xs font-semibold text-accent opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span>Explore Feature</span>
+                  <ArrowRight size={14} />
+                </div>
+              </div>
             ))}
-          </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* ── How It Works ── */}
-      <section id="how-it-works" className="py-24 bg-surface border-y border-border">
-        <div className="max-w-4xl mx-auto px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-3xl lg:text-4xl font-bold text-text-primary mb-4">
-              Get started in <span className="gradient-text">3 simple steps</span>
+      {/* ── 3 Simple Steps Section ── */}
+      <section id="how-it-works" className="py-24 border-t border-white/10 bg-surface/30">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
+            <span className="text-xs font-mono uppercase tracking-widest text-accent font-semibold">
+              Zero Training Required
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+              Get up and running in under 2 minutes
             </h2>
-            <p className="text-lg text-text-secondary">Up and running in under 2 minutes.</p>
-          </motion.div>
+            <p className="text-base sm:text-lg text-text-secondary">
+              No complex ERP installations or manual spreadsheet setups.
+            </p>
+          </div>
 
-          <motion.div
-            variants={container}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
-            className="space-y-0"
-          >
+          <div className="grid md:grid-cols-3 gap-8">
             {[
-              { step: '01', title: 'Create a Project', desc: 'Set up your construction project with a name, location, and budget in seconds.' },
-              { step: '02', title: 'Add Expenses', desc: 'Log expenses manually or just forward email receipts to your unique project inbox.' },
-              { step: '03', title: 'Track & Optimize', desc: 'View real-time analytics, category breakdowns, and budget alerts to stay on track.' },
-            ].map((s, i) => (
-              <motion.div
-                key={i}
-                variants={fadeUp}
-                className="flex items-start gap-6 py-8 border-b border-border last:border-0"
+              {
+                step: '01',
+                title: 'Create Your Site Ledger',
+                desc: 'Enter your construction project name, location, total estimated capital, and team members.'
+              },
+              {
+                step: '02',
+                title: 'Log or Forward Receipts',
+                desc: 'Upload invoices from your phone or let site supervisors email receipts directly for AI extraction.'
+              },
+              {
+                step: '03',
+                title: 'Track Variance & Save',
+                desc: 'Review live category breakdowns, compare planned vs. actual costs, and eliminate budget leaks.'
+              },
+            ].map((item, idx) => (
+              <div
+                key={idx}
+                className="relative bg-surface border border-white/10 rounded-2xl p-8 flex flex-col justify-between"
               >
-                <div className="shrink-0 w-14 h-14 rounded-2xl bg-accent/10 flex items-center justify-center">
-                  <span className="text-lg font-bold text-accent">{s.step}</span>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-3xl font-mono font-bold text-accent">
+                      {item.step}
+                    </span>
+                    <span className="w-8 h-px bg-white/10" />
+                  </div>
+
+                  <h3 className="text-xl font-bold text-white">
+                    {item.title}
+                  </h3>
+
+                  <p className="text-sm text-text-secondary leading-relaxed">
+                    {item.desc}
+                  </p>
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold text-text-primary mb-2">{s.title}</h3>
-                  <p className="text-text-secondary leading-relaxed">{s.desc}</p>
-                </div>
-              </motion.div>
+              </div>
             ))}
-          </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* ── Stats ── */}
-      <section id="stats" className="py-24 bg-background">
-        <div className="max-w-5xl mx-auto px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-12 text-center"
-          >
-            <div>
-              <p className="text-5xl font-extrabold gradient-text mb-2">
-                <AnimatedCounter target={50} prefix="₹" suffix=" Cr+" />
+      {/* ── CTA Banner ── */}
+      <section className="py-20 bg-background">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="relative rounded-3xl p-10 sm:p-14 bg-gradient-to-r from-surface to-surface-2 border border-white/15 overflow-hidden shadow-2xl">
+            <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="relative z-10 max-w-2xl space-y-6">
+              <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+                Ready to take complete control of your construction budgets?
+              </h2>
+              <p className="text-base text-text-secondary">
+                Join hundreds of builders, individual owners, and site engineers across India saving time and money with BuildLedger.
               </p>
-              <p className="text-text-secondary font-medium">Expenses Tracked</p>
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Link to="/register">
+                  <Button size="lg" className="bg-accent hover:bg-accent-dark text-black font-bold px-8 h-12 shadow-glow">
+                    Get Started Free <ArrowRight size={18} className="ml-2" />
+                  </Button>
+                </Link>
+                <Link to="/login">
+                  <Button variant="outline" size="lg" className="border-white/20 hover:bg-white/5 text-white h-12 px-7">
+                    Existing User Log In
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <div>
-              <p className="text-5xl font-extrabold gradient-text mb-2">
-                <AnimatedCounter target={500} suffix="+" />
-              </p>
-              <p className="text-text-secondary font-medium">Active Projects</p>
-            </div>
-            <div>
-              <p className="text-5xl font-extrabold gradient-text mb-2">
-                <AnimatedCounter target={2000} suffix="+" />
-              </p>
-              <p className="text-text-secondary font-medium">Expenses Logged</p>
-            </div>
-          </motion.div>
+          </div>
         </div>
-      </section>
-
-      {/* ── CTA ── */}
-      <section className="py-24 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-accent/10 to-accent/5" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-accent/10 rounded-full blur-3xl" />
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="relative max-w-3xl mx-auto px-6 text-center"
-        >
-          <h2 className="text-3xl lg:text-4xl font-bold text-text-primary mb-4">
-            Ready to take control of your construction costs?
-          </h2>
-          <p className="text-lg text-text-secondary mb-8 max-w-xl mx-auto">
-            Join hundreds of contractors who are saving time and money with BuildLedger.
-          </p>
-          <Link to="/register">
-            <Button size="xl" className="shadow-glow-lg">
-              Get Started Free <ArrowRight size={18} />
-            </Button>
-          </Link>
-        </motion.div>
       </section>
 
       {/* ── Footer ── */}
-      <footer className="bg-surface border-t border-border py-16">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-10 mb-12">
-            <div className="col-span-2 md:col-span-1">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 bg-accent rounded-lg flex items-center justify-center">
-                  <HardHat size={16} className="text-white" />
-                </div>
-                <span className="text-lg font-bold text-text-primary">BuildLedger</span>
-              </div>
-              <p className="text-sm text-text-secondary leading-relaxed">
-                The smartest way to track and manage construction expenses.
-              </p>
+      <footer className="border-t border-white/10 bg-surface py-12">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-accent rounded-lg flex items-center justify-center">
+              <HardHat size={18} className="text-black stroke-[2.5]" />
             </div>
-            <div>
-              <h4 className="text-sm font-semibold text-text-primary mb-4 uppercase tracking-wider">Product</h4>
-              <ul className="space-y-2.5">
-                <li><a href="#features" className="text-sm text-text-secondary hover:text-accent transition-colors">Features</a></li>
-                <li><a href="#how-it-works" className="text-sm text-text-secondary hover:text-accent transition-colors">How it works</a></li>
-                <li><a href="#stats" className="text-sm text-text-secondary hover:text-accent transition-colors">Results</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-text-primary mb-4 uppercase tracking-wider">Company</h4>
-              <ul className="space-y-2.5">
-                <li><a href="#" className="text-sm text-text-secondary hover:text-accent transition-colors">About</a></li>
-                <li><a href="#" className="text-sm text-text-secondary hover:text-accent transition-colors">Blog</a></li>
-                <li><a href="#" className="text-sm text-text-secondary hover:text-accent transition-colors">Contact</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-text-primary mb-4 uppercase tracking-wider">Legal</h4>
-              <ul className="space-y-2.5">
-                <li><a href="#" className="text-sm text-text-secondary hover:text-accent transition-colors">Privacy</a></li>
-                <li><a href="#" className="text-sm text-text-secondary hover:text-accent transition-colors">Terms</a></li>
-              </ul>
-            </div>
+            <span className="font-bold text-white">BuildLedger</span>
+            <span className="text-xs text-text-tertiary">© 2026 BuildLedger Technologies.</span>
           </div>
 
-          <div className="pt-8 border-t border-border flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-text-tertiary">
-              &copy; {new Date().getFullYear()} BuildLedger. Built for contractors and builders.
-            </p>
+          <div className="flex items-center gap-8 text-sm text-text-secondary">
+            <Link to="/login" className="hover:text-white transition-colors">Login</Link>
+            <Link to="/register" className="hover:text-white transition-colors">Sign Up</Link>
+            <a href="#features" className="hover:text-white transition-colors">Features</a>
+            <a href="#how-it-works" className="hover:text-white transition-colors">Workflow</a>
           </div>
         </div>
       </footer>

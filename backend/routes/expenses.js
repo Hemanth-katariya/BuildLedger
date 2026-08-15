@@ -38,10 +38,12 @@ const sanitizeCsvCell = (value) => {
 router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   const {
     category, startDate, endDate, search,
-    page = 1, limit = 50, sortBy = 'date', sortOrder = 'desc',
+    page = 1, sortBy = 'createdAt', sortOrder = 'desc',
   } = req.query
+  const parsedPage  = Math.max(1, parseInt(page) || 1)
+  const parsedLimit = Math.max(1, Math.min(100, parseInt(req.query.limit) || 50))
 
-  const filter = { project: req.project._id, deletedAt: null }
+  const filter = { project: req.project._id, deletedAt: null, isDeleted: { $ne: true } }
   if (category) filter.category = category
   if (startDate || endDate) {
     filter.date = {}
@@ -55,16 +57,22 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   }
 
   const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 }
-  const skip = (parseInt(page) - 1) * parseInt(limit)
+  const skip = (parsedPage - 1) * parsedLimit
 
-  const [expenses, total] = await Promise.all([
+  const [expenses, stats] = await Promise.all([
     Expense.find(filter)
       .populate('addedBy', 'name email')
-      .sort(sort).skip(skip).limit(parseInt(limit)).lean(),
-    Expense.countDocuments(filter),
+      .sort(sort).skip(skip).limit(parsedLimit).lean(),
+    Expense.aggregate([
+      { $match: filter },
+      { $group: { _id: null, count: { $sum: 1 }, totalAmount: { $sum: '$amount' } } }
+    ])
   ])
 
-  res.json({ status: 'success', expenses, total, page: parseInt(page), pages: Math.ceil(total / limit) })
+  const total = stats[0]?.count || 0
+  const totalAmount = stats[0]?.totalAmount || 0
+
+  res.json({ status: 'success', expenses, total, totalAmount, page: parsedPage, pages: Math.ceil(total / parsedLimit) })
 }))
 
 // ── POST /api/v1/expenses ─────────────────────────────────────────────────────
@@ -80,13 +88,18 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
     throw new AppError('Amount must be a positive number', 400)
   }
 
+  const parsedDate = new Date(date)
+  if (isNaN(parsedDate.getTime())) {
+    throw new AppError('Invalid date format', 400)
+  }
+
   const expenseData = {
     project: req.project._id,
     addedBy: req.user._id,
     personName,
     amount: parsedAmount,
     category,
-    date: new Date(date),
+    date: parsedDate,
     notes,
     paymentMode,
     tags: parseTags(tags),
@@ -199,9 +212,13 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
     if (isNaN(parsed) || parsed <= 0) throw new AppError('Amount must be a positive number', 400) // ✅ NEW
     expense.amount = parsed
   }
-  if (category)           expense.category    = category
-  if (date)               expense.date        = new Date(date)
-  if (notes !== undefined) expense.notes      = notes
+  if (category) expense.category = category
+  if (date) {
+    const parsedDate = new Date(date)
+    if (isNaN(parsedDate.getTime())) throw new AppError('Invalid date format', 400)
+    expense.date = parsedDate
+  }
+  if (notes !== undefined) expense.notes = notes
   if (paymentMode)        expense.paymentMode = paymentMode
   if (tags !== undefined) expense.tags        = parseTags(tags)
 
@@ -309,7 +326,7 @@ router.get('/analytics/:projectId', protect, projectMember(), catchAsync(async (
     Expense.aggregate([
       { $match: matchFilter },
       { $group: {
-        _id: { year: { $year: '$date' }, month: { $month: '$date' } },
+        _id: { year: { $year: { $toDate: '$date' } }, month: { $month: { $toDate: '$date' } } },
         total: { $sum: '$amount' }, count: { $sum: 1 },
       }},
       { $sort: { '_id.year': 1, '_id.month': 1 } },
@@ -328,7 +345,7 @@ router.get('/analytics/:projectId', protect, projectMember(), catchAsync(async (
 router.get('/export/:projectId', protect, projectMember(), catchAsync(async (req, res) => {
   const expenses = await Expense.find({ project: req.project._id, deletedAt: null })
     .populate('addedBy', 'name')
-    .sort({ date: -1 })
+    .sort({ createdAt: -1 })
     .lean()
 
   const headers = ['Date', 'Person/Vendor', 'Category', 'Amount', 'Payment Mode', 'Added By', 'Notes']
