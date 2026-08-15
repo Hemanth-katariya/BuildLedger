@@ -6,16 +6,18 @@ const { protect, projectMember } = require('../middleware/auth')
 const { catchAsync, AppError } = require('../middleware/errorHandler')
 const { validate, createProjectSchema, joinProjectSchema } = require('../validators')
 
+const officialExpensesFor = (project) => ({
+  project,
+  isDeleted: { $ne: true },
+  $or: [{ approvalStatus: 'approved' }, { approvalStatus: { $exists: false } }],
+})
+
 // GET /api/v1/projects
 // FIX: was N+1 (one aggregation per project). Now: one aggregation for all projects.
 router.get('/', protect, catchAsync(async (req, res) => {
   const query = { 'members.user': req.user._id }
-  if (req.query.archivedOnly === 'true') {
-    query.isArchived = true
-  } else if (req.query.includeArchived !== 'true') {
-    query.isArchived = false
-  }
-
+  if (req.query.archivedOnly === 'true') query.isArchived = true
+  else if (req.query.includeArchived !== 'true') query.isArchived = false
   const projects = await Project.find(query)
     .populate('members.user', 'name email')
     .sort({ updatedAt: -1 })
@@ -26,7 +28,7 @@ router.get('/', protect, catchAsync(async (req, res) => {
   // Single aggregation grouped by project — O(1) DB round trips regardless of project count
   const projectIds = projects.map((p) => p._id)
   const totals = await Expense.aggregate([
-    { $match: { project: { $in: projectIds } } },
+    { $match: officialExpensesFor({ $in: projectIds }) },
     { $group: { _id: '$project', total: { $sum: '$amount' } } },
   ])
   const totalsMap = Object.fromEntries(totals.map((t) => [t._id.toString(), t.total]))
@@ -54,7 +56,7 @@ router.get('/:projectId', protect, projectMember(), catchAsync(async (req, res) 
   await req.project.populate('members.user', 'name email')
 
   const agg = await Expense.aggregate([
-    { $match: { project: req.project._id, deletedAt: null } },
+    { $match: officialExpensesFor(req.project._id) },
     { $group: { _id: '$category', total: { $sum: '$amount' } } },
   ])
   const categoryTotals = Object.fromEntries(agg.map((a) => [a._id, a.total]))
@@ -68,7 +70,7 @@ router.get('/:projectId', protect, projectMember(), catchAsync(async (req, res) 
 }))
 
 // PATCH /api/v1/projects/:projectId
-router.patch('/:projectId', protect, projectMember(['owner', 'admin']), catchAsync(async (req, res) => {
+router.patch('/:projectId', protect, projectMember(['owner']), catchAsync(async (req, res) => {
   const allowed = ['name', 'description', 'location', 'budget', 'currency']
   const updates = Object.fromEntries(
     Object.entries(req.body).filter(([k]) => allowed.includes(k))
@@ -97,7 +99,7 @@ router.post('/join', protect, validate(joinProjectSchema), catchAsync(async (req
 }))
 
 // POST /api/v1/projects/:projectId/regenerate-invite
-router.post('/:projectId/regenerate-invite', protect, projectMember(['owner', 'admin']), catchAsync(async (req, res) => {
+router.post('/:projectId/regenerate-invite', protect, projectMember(['owner']), catchAsync(async (req, res) => {
   const project = await Project.findByIdAndUpdate(
     req.params.projectId,
     { inviteCode: nanoid(8).toUpperCase() },
@@ -107,7 +109,7 @@ router.post('/:projectId/regenerate-invite', protect, projectMember(['owner', 'a
 }))
 
 // DELETE /api/v1/projects/:projectId/members/:userId
-router.delete('/:projectId/members/:userId', protect, projectMember(['owner', 'admin']), catchAsync(async (req, res) => {
+router.delete('/:projectId/members/:userId', protect, projectMember(['owner']), catchAsync(async (req, res) => {
   const project = req.project
   const target = project.members.find((m) => m.user.toString() === req.params.userId)
   if (!target) throw new AppError('Member not found', 404)
@@ -123,7 +125,6 @@ router.delete('/:projectId/members/:userId', protect, projectMember(['owner', 'a
 router.patch('/:projectId/archive', protect, projectMember(['owner']), catchAsync(async (req, res) => {
   await Project.findByIdAndUpdate(req.params.projectId, {
     isArchived: true,
-    deletedAt: new Date(),                                            
   })
   const AuditLog = require('../models/AuditLog')                     
   await AuditLog.create({                                             
@@ -137,22 +138,9 @@ router.patch('/:projectId/archive', protect, projectMember(['owner']), catchAsyn
   res.json({ status: 'success', message: 'Project archived' })
 }))
 
-// PATCH /api/v1/projects/:projectId/unarchive
 router.patch('/:projectId/unarchive', protect, projectMember(['owner']), catchAsync(async (req, res) => {
-  await Project.findByIdAndUpdate(req.params.projectId, {
-    isArchived: false,
-    deletedAt: null,
-  })
-  const AuditLog = require('../models/AuditLog')
-  await AuditLog.create({
-    user:       req.user._id,
-    userEmail:  req.user.email,
-    action:     'project.unarchive',
-    resource:   'project',
-    resourceId: req.params.projectId,
-    ip:         req.ip,
-  })
-  res.json({ status: 'success', message: 'Project unarchived successfully' })
+  await Project.findByIdAndUpdate(req.params.projectId, { isArchived: false })
+  res.json({ status: 'success', message: 'Project unarchived' })
 }))
 
 module.exports = router

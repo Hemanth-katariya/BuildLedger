@@ -205,6 +205,46 @@ describe('GET /api/v1/expenses/analytics/:projectId', () => {
   })
 })
 
+describe('expense approvals and record ownership', () => {
+  it('keeps a member expense out of official project totals until it is approved', async () => {
+    const { token: owner } = await createUser({ email: 'owner@example.com' })
+    const { token: member } = await createUser({ email: 'member@example.com', name: 'Member' })
+    const project = await createProject(owner)
+    await request(app).post('/api/v1/projects/join').set('Authorization', `Bearer ${member}`)
+      .send({ inviteCode: project.inviteCode })
+
+    const created = await request(app).post('/api/v1/expenses').set('Authorization', `Bearer ${member}`)
+      .send({ projectId: project._id, personName: 'Pending supplier', amount: 1000, category: 'Materials', date: '2024-01-01' })
+    expect(created.status).toBe(201)
+    expect(created.body.expense.approvalStatus).toBe('pending')
+
+    let projectDetails = await request(app).get(`/api/v1/projects/${project._id}`).set('Authorization', `Bearer ${owner}`)
+    expect(projectDetails.body.project.totalSpent).toBe(0)
+
+    const reviewed = await request(app).patch(`/api/v1/expenses/${created.body.expense._id}/approval`)
+      .set('Authorization', `Bearer ${owner}`).send({ approvalStatus: 'approved' })
+    expect(reviewed.status).toBe(200)
+
+    projectDetails = await request(app).get(`/api/v1/projects/${project._id}`).set('Authorization', `Bearer ${owner}`)
+    expect(projectDetails.body.project.totalSpent).toBe(1000)
+  })
+
+  it('prevents a member from editing another member’s expense', async () => {
+    const { token: owner } = await createUser({ email: 'owner@example.com' })
+    const { token: memberA } = await createUser({ email: 'a@example.com', name: 'A' })
+    const { token: memberB } = await createUser({ email: 'b@example.com', name: 'B' })
+    const project = await createProject(owner)
+    for (const token of [memberA, memberB]) {
+      await request(app).post('/api/v1/projects/join').set('Authorization', `Bearer ${token}`)
+        .send({ inviteCode: project.inviteCode })
+    }
+    const expense = await createExpense(memberA, project._id)
+    const result = await request(app).patch(`/api/v1/expenses/${expense._id}`)
+      .set('Authorization', `Bearer ${memberB}`).send({ notes: 'not allowed' })
+    expect(result.status).toBe(403)
+  })
+})
+
 describe('GET /api/v1/expenses/export/:projectId (CSV injection)', () => {
   it('sanitizes formula-starting cell values', async () => {
     const { token } = await createUser()

@@ -79,6 +79,7 @@ export const expensesApi = {
   create:   (fd)        => api.post(`/api/v1/expenses?projectId=${fd.get('projectId')}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
   update:   (id, fd)    => api.patch(`/api/v1/expenses/${id}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
   delete:   (id)        => api.delete(`/api/v1/expenses/${id}`),
+  review:   (id, data)  => api.patch(`/api/v1/expenses/${id}/approval`, data),
   analytics:(projectId) => api.get(`/api/v1/expenses/analytics/${projectId}`),
   export:   (projectId) => api.get(`/api/v1/expenses/export/${projectId}`, { responseType: 'blob' }),
   parseReceipt: (fd)    => api.post('/api/v1/expenses/parse-receipt', fd, { headers: { 'Content-Type': 'multipart/form-data' } }),

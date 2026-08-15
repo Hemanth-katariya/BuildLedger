@@ -13,6 +13,20 @@ const fs = require('fs')
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || 'dummy-key')
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+const canManageRecord = (record, userId, role) =>
+  ['owner', 'admin'].includes(role) || record.addedBy.toString() === userId.toString()
+
+const parseTags = (tags) => {
+  if (!tags) return []
+  try {
+    const parsed = JSON.parse(tags)
+    if (!Array.isArray(parsed)) throw new Error('not an array')
+    return parsed
+  } catch {
+    throw new AppError('Tags must be a JSON array', 400)
+  }
+}
+
 const sanitizeCsvCell = (value) => {
   const str = String(value ?? '')
   if (/^[=+\-@\t\r]/.test(str)) return `'${str}`
@@ -88,7 +102,8 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
     date: parsedDate,
     notes,
     paymentMode,
-    tags: tags ? JSON.parse(tags) : [],
+    tags: parseTags(tags),
+    approvalStatus: req.memberRole === 'member' ? 'pending' : 'approved',
   }
 
   if (req.file) {
@@ -181,12 +196,18 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
 
   const Project = require('../models/Project')
   const project = await Project.findById(expense.project)
-  const isMember = project?.members.some(m => m.user.toString() === req.user._id.toString())
-  if (!isMember) throw new AppError('Not a member of this project', 403)
+  const membership = project?.members.find(m => m.user.toString() === req.user._id.toString())
+  if (!membership) throw new AppError('Not a member of this project', 403)
+  if (!canManageRecord(expense, req.user._id, membership.role)) {
+    throw new AppError('You can only edit records you created', 403)
+  }
+  if (membership.role === 'member' && expense.approvalStatus === 'approved') {
+    throw new AppError('Approved expenses can only be changed by an owner or admin', 403)
+  }
 
   const { personName, amount, category, date, notes, paymentMode, tags } = req.body
   if (personName) expense.personName = personName
-  if (amount) {
+  if (amount !== undefined) {
     const parsed = parseFloat(amount)
     if (isNaN(parsed) || parsed <= 0) throw new AppError('Amount must be a positive number', 400) // ✅ NEW
     expense.amount = parsed
@@ -199,7 +220,7 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
   }
   if (notes !== undefined) expense.notes = notes
   if (paymentMode)        expense.paymentMode = paymentMode
-  if (tags)               expense.tags        = JSON.parse(tags)
+  if (tags !== undefined) expense.tags        = parseTags(tags)
 
   if (req.file) {
     if (expense.receipt?.publicId) await deleteFile(expense.receipt.publicId)
@@ -215,6 +236,39 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
   res.json({ status: 'success', expense })
 }))
 
+// ── PATCH /api/v1/expenses/:id/approval ──────────────────────────────────────
+router.patch('/:id/approval', protect, catchAsync(async (req, res) => {
+  const expense = await Expense.findById(req.params.id)
+  if (!expense) throw new AppError('Expense not found', 404)
+
+  const Project = require('../models/Project')
+  const project = await Project.findById(expense.project)
+  const membership = project?.members.find(m => m.user.toString() === req.user._id.toString())
+  if (!membership || !['owner', 'admin'].includes(membership.role)) {
+    throw new AppError('Only the project owner or an admin can review expenses', 403)
+  }
+
+  const { approvalStatus, rejectionReason } = req.body
+  if (!['approved', 'rejected'].includes(approvalStatus)) {
+    throw new AppError('approvalStatus must be approved or rejected', 400)
+  }
+  if (approvalStatus === 'rejected' && (!rejectionReason || !rejectionReason.trim())) {
+    throw new AppError('A rejection reason is required', 400)
+  }
+
+  expense.approvalStatus = approvalStatus
+  expense.reviewedBy = req.user._id
+  expense.reviewedAt = new Date()
+  expense.rejectionReason = approvalStatus === 'rejected' ? rejectionReason.trim() : undefined
+  await expense.save()
+
+  await AuditLog.create({
+    user: req.user._id, userEmail: req.user.email, action: `expense.${approvalStatus}`,
+    resource: 'expense', resourceId: expense._id, projectId: expense.project, ip: req.ip,
+  })
+  res.json({ status: 'success', expense })
+}))
+
 // ── DELETE /api/v1/expenses/:id ───────────────────────────────────────────────
 router.delete('/:id', protect, catchAsync(async (req, res) => {
   const expense = await Expense.findById(req.params.id)
@@ -222,14 +276,18 @@ router.delete('/:id', protect, catchAsync(async (req, res) => {
 
   const Project = require('../models/Project')
   const project = await Project.findById(expense.project)
-  const isMember = project?.members.some(m => m.user.toString() === req.user._id.toString())
-  if (!isMember) throw new AppError('Not a member of this project', 403)
+  const membership = project?.members.find(m => m.user.toString() === req.user._id.toString())
+  if (!membership) throw new AppError('Not a member of this project', 403)
+  if (!canManageRecord(expense, req.user._id, membership.role)) {
+    throw new AppError('You can only delete records you created', 403)
+  }
+  if (membership.role === 'member' && expense.approvalStatus === 'approved') {
+    throw new AppError('Approved expenses can only be deleted by an owner or admin', 403)
+  }
 
-  // Delete receipt from Cloudinary (we still free the storage)
-  if (expense.receipt?.publicId) await deleteFile(expense.receipt.publicId)
-
-  // Soft delete — keep the MongoDB record
-  await Expense.findByIdAndUpdate(req.params.id, { deletedAt: new Date() })
+  // Keep the receipt during the recovery window; a future permanent purge can
+  // delete both the MongoDB record and its Cloudinary object together.
+  await Expense.findByIdAndUpdate(req.params.id, { isDeleted: true, deletedAt: new Date() })
 
   // Write audit log so admin can see what was deleted
   await AuditLog.create({
@@ -253,7 +311,11 @@ router.delete('/:id', protect, catchAsync(async (req, res) => {
 
 // ── GET /api/v1/expenses/analytics/:projectId ─────────────────────────────────
 router.get('/analytics/:projectId', protect, projectMember(), catchAsync(async (req, res) => {
-  const matchFilter = { project: req.project._id, deletedAt: null }
+  const matchFilter = {
+    project: req.project._id,
+    isDeleted: { $ne: true },
+    $or: [{ approvalStatus: 'approved' }, { approvalStatus: { $exists: false } }],
+  }
 
   const [byCategory, byMonth, byVendor] = await Promise.all([
     Expense.aggregate([

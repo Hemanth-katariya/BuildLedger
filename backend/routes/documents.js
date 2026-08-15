@@ -6,6 +6,17 @@ const { protect, projectMember } = require('../middleware/auth')
 const { catchAsync, AppError }   = require('../middleware/errorHandler')
 const { uploadDocument, deleteFile } = require('../utils/cloudinary')
 
+const parseTags = (tags) => {
+  if (!tags) return []
+  try {
+    const parsed = JSON.parse(tags)
+    if (!Array.isArray(parsed)) throw new Error('not an array')
+    return parsed
+  } catch {
+    throw new AppError('Tags must be a JSON array', 400)
+  }
+}
+
 // ── GET /api/v1/documents ─────────────────────────────────────────────────────
 router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
   const { category, page = 1, limit = 30 } = req.query
@@ -46,7 +57,7 @@ router.post('/', protect, projectMember(), uploadDocument.single('file'), catchA
       format:       req.file.format || req.file.mimetype?.split('/')[1],
       resourceType: isImage ? 'image' : 'raw',
     },
-    tags: tags ? JSON.parse(tags) : [],
+    tags: parseTags(tags),
   })
   await doc.populate('uploadedBy', 'name email')
   res.status(201).json({ status: 'success', document: doc })
@@ -60,14 +71,15 @@ router.delete('/:id', protect, catchAsync(async (req, res) => {
 
   const Project = require('../models/Project')
   const project = await Project.findById(doc.project)
-  const isMember = project?.members.some(m => m.user.toString() === req.user._id.toString())
-  if (!isMember) throw new AppError('Not a member of this project', 403)
+  const membership = project?.members.find(m => m.user.toString() === req.user._id.toString())
+  if (!membership) throw new AppError('Not a member of this project', 403)
+  const isPrivileged = ['owner', 'admin'].includes(membership.role)
+  if (!isPrivileged && doc.uploadedBy.toString() !== req.user._id.toString()) {
+    throw new AppError('You can only delete documents you uploaded', 403)
+  }
 
-  // Remove file from Cloudinary
-  await deleteFile(doc.file.publicId, doc.file.resourceType)
-
-  // Soft delete the DB record
-  await Document.findByIdAndUpdate(req.params.id, { deletedAt: new Date() })
+  // Preserve the file during the recovery window.
+  await Document.findByIdAndUpdate(req.params.id, { isDeleted: true, deletedAt: new Date() })
 
   // Write audit log
   await AuditLog.create({
