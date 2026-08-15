@@ -22,17 +22,6 @@ export default function LandingPage() {
   if (user) return <Navigate to="/projects" replace />
 
   return (
-<<<<<<< HEAD
-    <div className="min-h-screen bg-background">
-      {/* ── Navbar ── */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 transition-[background-color,box-shadow,backdrop-filter] duration-300 ${
-        scrolled ? 'glass shadow-sm' : 'bg-transparent'
-      }`}>
-        <div className="max-w-7xl mx-auto flex items-center justify-between px-6 py-4">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 bg-accent rounded-xl flex items-center justify-center shadow-glow">
-              <HardHat size={20} className="text-white" />
-=======
     <div className="min-h-screen bg-background text-text-primary selection:bg-accent selection:text-black">
       {/* ── Top Navigation Bar ── */}
       <header
@@ -48,7 +37,6 @@ export default function LandingPage() {
             <div className="flex flex-col">
               <span className="text-xl font-bold tracking-tight text-white">BuildLedger</span>
               <span className="text-[10px] uppercase tracking-widest text-text-tertiary font-mono -mt-1">Construction OS</span>
->>>>>>> 10f51c152c1a913c129cc5a5ef25dd263d91f121
             </div>
           </Link>
 
