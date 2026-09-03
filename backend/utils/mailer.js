@@ -116,3 +116,53 @@ exports.sendPasswordResetEmail = async (to, resetUrl) => {
     return { sent: false, error: err.message }
   }
 }
+
+/**
+ * Notifies a project owner that a new member has joined via invite code.
+ */
+exports.sendMemberJoinedEmail = async ({ ownerEmail, ownerName, joinerName, joinerEmail, projectName }) => {
+  const transport = getTransporter()
+  if (!transport) {
+    logger.warn({ ownerEmail, projectName }, 'Member-joined email skipped — SMTP not configured')
+    return { sent: false, skipped: true, reason: 'SMTP not configured' }
+  }
+
+  const joinedAt = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+
+  try {
+    const fromAddress = process.env.EMAIL_FROM || `BuildLedger <${process.env.EMAIL_USER}>`
+    const info = await transport.sendMail({
+      from: fromAddress,
+      to: ownerEmail,
+      subject: `BuildLedger — ${joinerName} joined "${projectName}"`,
+      text: `Hi ${ownerName},\n\n${joinerName} (${joinerEmail}) just joined your project "${projectName}" on BuildLedger.\n\nJoined at: ${joinedAt}\n\nIf you didn't share your invite code, you can regenerate it from the project settings page to prevent further access.\n\n— BuildLedger`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 32px; background: #0f172a; border-radius: 12px; color: #f8fafc; border: 1px solid #1e293b;">
+          <h2 style="color: #f8fafc; font-size: 20px; margin-top: 0; margin-bottom: 4px;">New member joined</h2>
+          <p style="color: #64748b; font-size: 13px; margin-top: 0; margin-bottom: 24px;">Project: <strong style="color:#f59e0b;">${projectName}</strong></p>
+          <div style="background: #1e293b; border-radius: 8px; padding: 16px 20px; margin-bottom: 24px;">
+            <p style="margin: 0 0 6px 0; font-size: 15px; font-weight: 600; color: #f8fafc;">${joinerName}</p>
+            <p style="margin: 0 0 6px 0; font-size: 13px; color: #94a3b8;">${joinerEmail}</p>
+            <p style="margin: 0; font-size: 12px; color: #475569;">Joined at ${joinedAt}</p>
+          </div>
+          <p style="color: #94a3b8; font-size: 13px; line-height: 1.6; margin-bottom: 0;">
+            If you didn't share your invite code, you can <strong>regenerate it</strong> from the project settings page to prevent further access.
+          </p>
+          <hr style="border: none; border-top: 1px solid #1e293b; margin: 24px 0;" />
+          <p style="color: #475569; font-size: 12px; margin: 0;">— BuildLedger</p>
+        </div>
+      `,
+    })
+
+    logger.info({ to: ownerEmail, messageId: info.messageId }, 'Member-joined notification sent')
+    return { sent: true, messageId: info.messageId }
+  } catch (err) {
+    transporter = null
+    logger.error({ err: err.message, to: ownerEmail }, 'Failed to send member-joined email')
+    return { sent: false, error: err.message }
+  }
+}

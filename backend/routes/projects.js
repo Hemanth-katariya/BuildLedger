@@ -1,10 +1,11 @@
-const router = require('express').Router()
+﻿const router = require('express').Router()
 const { nanoid } = require('nanoid')
 const Project = require('../models/Project')
 const Expense = require('../models/Expense')
 const { protect, projectMember } = require('../middleware/auth')
 const { catchAsync, AppError } = require('../middleware/errorHandler')
 const { validate, createProjectSchema, joinProjectSchema } = require('../validators')
+const { sendMemberJoinedEmail } = require('../utils/mailer')
 
 const officialExpensesFor = (project) => ({
   project,
@@ -25,7 +26,7 @@ router.get('/', protect, catchAsync(async (req, res) => {
 
   if (projects.length === 0) return res.json({ status: 'success', projects: [] })
 
-  // Single aggregation grouped by project — O(1) DB round trips regardless of project count
+  // Single aggregation grouped by project
   const projectIds = projects.map((p) => p._id)
   const totals = await Expense.aggregate([
     { $match: officialExpensesFor({ $in: projectIds }) },
@@ -95,6 +96,21 @@ router.post('/join', protect, validate(joinProjectSchema), catchAsync(async (req
   project.members.push({ user: req.user._id, role: 'member' })
   await project.save()
   await project.populate('members.user', 'name email')
+
+  // Notify the project owner — fire-and-forget so email failure never breaks the join
+  const ownerMember = project.members.find((m) => m.role === 'owner')
+  if (ownerMember?.user) {
+    sendMemberJoinedEmail({
+      ownerEmail:  ownerMember.user.email,
+      ownerName:   ownerMember.user.name,
+      joinerName:  req.user.name,
+      joinerEmail: req.user.email,
+      projectName: project.name,
+    }).catch(() => {
+      // Already logged inside sendMemberJoinedEmail; swallow here to avoid unhandled rejection
+    })
+  }
+
   res.json({ status: 'success', project })
 }))
 
@@ -121,13 +137,10 @@ router.delete('/:projectId/members/:userId', protect, projectMember(['owner']), 
 }))
 
 // PATCH /api/v1/projects/:projectId/archive
-
 router.patch('/:projectId/archive', protect, projectMember(['owner']), catchAsync(async (req, res) => {
-  await Project.findByIdAndUpdate(req.params.projectId, {
-    isArchived: true,
-  })
-  const AuditLog = require('../models/AuditLog')                     
-  await AuditLog.create({                                             
+  await Project.findByIdAndUpdate(req.params.projectId, { isArchived: true })
+  const AuditLog = require('../models/AuditLog')
+  await AuditLog.create({
     user:       req.user._id,
     userEmail:  req.user.email,
     action:     'project.archive',
