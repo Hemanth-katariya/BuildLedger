@@ -89,6 +89,14 @@ export default function SettingsPage() {
     } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
   }
 
+  const changeMemberRole = async (userId, newRole) => {
+    try {
+      await projectsApi.updateMemberRole(projectId, userId, newRole)
+      toast.success(`Role updated to ${newRole}`)
+      fetchProject(projectId)
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to update role') }
+  }
+
   const handleRequestAccess = async (e) => {
     e.preventDefault()
     setSubmittingReq(true)
@@ -267,9 +275,21 @@ export default function SettingsPage() {
                   </p>
                   <p className="text-xs text-text-tertiary truncate">{m.user?.email}</p>
                 </div>
-                <Badge variant={m.role === 'owner' ? 'warning' : 'secondary'}>
-                  {m.role}
-                </Badge>
+                {isOwnerOrAdmin && m.role !== 'owner' && m.user?._id !== user?._id ? (
+                  <select
+                    value={m.role}
+                    onChange={e => changeMemberRole(m.user._id, e.target.value)}
+                    className="text-xs font-medium rounded-md px-2 py-1 border border-border bg-surface-2 text-text-primary focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+                  >
+                    <option value="viewer">viewer</option>
+                    <option value="member">member</option>
+                    {role === 'owner' && <option value="admin">admin</option>}
+                  </select>
+                ) : (
+                  <Badge variant={m.role === 'owner' ? 'warning' : 'secondary'}>
+                    {m.role}
+                  </Badge>
+                )}
                 {isOwnerOrAdmin && m.role !== 'owner' && m.user?._id !== user?._id && (
                   <Button
                     variant="ghost"

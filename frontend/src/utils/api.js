@@ -74,6 +74,7 @@ export const projectsApi = {
   unarchive:           (id)                  => api.patch(`/api/v1/projects/${id}/unarchive`),
   requestAccess:       (id, message)         => api.post(`/api/v1/projects/${id}/request-access`, { message }),
   reviewAccessRequest: (pid, reqId, status)  => api.patch(`/api/v1/projects/${pid}/access-requests/${reqId}`, { status }),
+  updateMemberRole:    (pid, uid, role)      => api.patch(`/api/v1/projects/${pid}/members/${uid}/role`, { role }),
 }
 
 
