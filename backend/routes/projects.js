@@ -181,7 +181,7 @@ router.patch('/:projectId/members/:userId/role', protect, projectMember(['owner'
   if (!validRoles.includes(role)) throw new AppError(`Invalid role. Must be one of: ${validRoles.join(', ')}`, 400)
 
   const project = req.project
-  const target = project.members.find((m) => m.user.toString() === req.params.userId)
+  const target = project.members.find((m) => (m.user._id || m.user).toString() === req.params.userId)
   if (!target) throw new AppError('Member not found', 404)
   if (target.role === 'owner') throw new AppError('Cannot change the owner\'s role', 403)
 
