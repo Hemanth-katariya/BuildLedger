@@ -174,6 +174,28 @@ router.post('/:projectId/regenerate-invite', protect, projectMember(['owner']), 
   res.json({ status: 'success', inviteCode: project.inviteCode })
 }))
 
+// PATCH /api/v1/projects/:projectId/members/:userId/role
+router.patch('/:projectId/members/:userId/role', protect, projectMember(['owner', 'admin']), catchAsync(async (req, res) => {
+  const { role } = req.body
+  const validRoles = ['viewer', 'member', 'admin']
+  if (!validRoles.includes(role)) throw new AppError(`Invalid role. Must be one of: ${validRoles.join(', ')}`, 400)
+
+  const project = req.project
+  const target = project.members.find((m) => m.user.toString() === req.params.userId)
+  if (!target) throw new AppError('Member not found', 404)
+  if (target.role === 'owner') throw new AppError('Cannot change the owner\'s role', 403)
+
+  // Admins cannot promote/demote other admins (only owner can)
+  if (req.memberRole === 'admin' && (target.role === 'admin' || role === 'admin')) {
+    throw new AppError('Only the owner can change admin roles', 403)
+  }
+
+  target.role = role
+  await project.save()
+  await project.populate('members.user', 'name email')
+  res.json({ status: 'success', project })
+}))
+
 // DELETE /api/v1/projects/:projectId/members/:userId
 router.delete('/:projectId/members/:userId', protect, projectMember(['owner']), catchAsync(async (req, res) => {
   const project = req.project
