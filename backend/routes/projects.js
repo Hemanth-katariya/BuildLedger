@@ -1,4 +1,4 @@
-﻿const router = require('express').Router()
+const router = require('express').Router()
 const { nanoid } = require('nanoid')
 const Project = require('../models/Project')
 const Expense = require('../models/Expense')
@@ -93,7 +93,7 @@ router.post('/join', protect, validate(joinProjectSchema), catchAsync(async (req
   )
   if (alreadyMember) throw new AppError('You are already a member of this project', 400)
 
-  project.members.push({ user: req.user._id, role: 'member' })
+  project.members.push({ user: req.user._id, role: 'viewer' })
   await project.save()
   await project.populate('members.user', 'name email')
 
@@ -111,6 +111,56 @@ router.post('/join', protect, validate(joinProjectSchema), catchAsync(async (req
     })
   }
 
+  res.json({ status: 'success', project })
+}))
+
+// POST /api/v1/projects/:projectId/request-access
+// Viewer submits a request to be promoted to 'member'
+router.post('/:projectId/request-access', protect, projectMember(), catchAsync(async (req, res) => {
+  if (req.memberRole !== 'viewer') {
+    throw new AppError('Only viewers can request edit access', 400)
+  }
+  const project = req.project
+
+  // Only one active pending request at a time
+  const existing = project.accessRequests.find(
+    r => r.user.toString() === req.user._id.toString() && r.status === 'pending'
+  )
+  if (existing) throw new AppError('You already have a pending access request', 400)
+
+  project.accessRequests.push({
+    user: req.user._id,
+    message: (req.body.message || '').slice(0, 300),
+  })
+  await project.save()
+  await project.populate('accessRequests.user', 'name email')
+  res.json({ status: 'success', accessRequests: project.accessRequests })
+}))
+
+// PATCH /api/v1/projects/:projectId/access-requests/:requestId
+// Owner or admin approves/rejects a viewer's request
+router.patch('/:projectId/access-requests/:requestId', protect, projectMember(['owner', 'admin']), catchAsync(async (req, res) => {
+  const { status } = req.body
+  if (!['approved', 'rejected'].includes(status)) {
+    throw new AppError('status must be approved or rejected', 400)
+  }
+  const project = req.project
+  const accessReq = project.accessRequests.id(req.params.requestId)
+  if (!accessReq) throw new AppError('Access request not found', 404)
+  if (accessReq.status !== 'pending') throw new AppError('This request has already been reviewed', 400)
+
+  accessReq.status = status
+
+  if (status === 'approved') {
+    const member = project.members.find(
+      m => (m.user._id || m.user).toString() === accessReq.user.toString()
+    )
+    if (member) member.role = 'member'
+  }
+
+  await project.save()
+  await project.populate('accessRequests.user', 'name email')
+  await project.populate('members.user', 'name email')
   res.json({ status: 'success', project })
 }))
 

@@ -8,7 +8,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui'
 import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES, CATEGORY_COLORS } from '@/utils/helpers'
-import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt, Sparkles } from 'lucide-react'
+import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt, Sparkles, Eye } from 'lucide-react'
 import { expensesApi } from '@/utils/api'
 import toast from 'react-hot-toast'
 import { trackEvent } from '@/utils/analytics'
@@ -66,6 +66,7 @@ export default function ExpensesPage() {
   useEffect(() => { fetchProject(projectId).catch(() => {}) }, [projectId, fetchProject])
 
   const canReview = ['owner', 'admin'].includes(currentProject?.memberRole)
+  const isViewer  = currentProject?.memberRole === 'viewer'
 
   const handleReview = async (id, approvalStatus) => {
     const rejectionReason = approvalStatus === 'rejected'
@@ -203,11 +204,21 @@ export default function ExpensesPage() {
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download size={14} /> Export CSV
           </Button>
-          <Button size="sm" onClick={openAdd}>
-            <Plus size={14} /> Add expense
-          </Button>
+          {!isViewer && (
+            <Button size="sm" onClick={openAdd}>
+              <Plus size={14} /> Add expense
+            </Button>
+          )}
         </div>
       </div>
+
+      {/* View-only banner for viewers */}
+      {isViewer && (
+        <div className="mb-4 flex items-center gap-2.5 px-4 py-2.5 rounded-lg bg-accent/8 border border-accent/20 text-sm text-accent">
+          <Eye size={15} className="shrink-0" />
+          <span>You have <strong>view-only access</strong> to this project. Go to <strong>Settings → Request edit access</strong> to ask for permission to add or edit expenses.</span>
+        </div>
+      )}
 
       {/* Filters */}
       <Card className="mb-5">
@@ -254,7 +265,7 @@ export default function ExpensesPage() {
           icon={Receipt}
           title="No expenses found"
           subtitle="Add your first expense or adjust the filters."
-          action={<Button size="sm" onClick={openAdd}><Plus size={14} /> Add expense</Button>}
+          action={!isViewer && <Button size="sm" onClick={openAdd}><Plus size={14} /> Add expense</Button>}
         />
       ) : (
         <Card>
@@ -309,13 +320,17 @@ export default function ExpensesPage() {
                             className="px-1.5 text-xs rounded-md text-danger hover:bg-danger-light border-0 bg-transparent cursor-pointer disabled:opacity-50">Reject</button>
                         </>
                       )}
-                      <button onClick={() => openEdit(e)} className="p-1.5 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-2 transition-colors bg-transparent border-none cursor-pointer">
-                        <Pencil size={13} />
-                      </button>
-                      <button onClick={() => handleDeleteClick(e._id)} disabled={deleting === e._id}
-                        className="p-1.5 rounded-md text-text-tertiary hover:text-danger hover:bg-danger-light transition-colors bg-transparent border-none cursor-pointer disabled:opacity-50">
-                        {deleting === e._id ? <Spinner size={13} /> : <Trash2 size={13} />}
-                      </button>
+                      {!isViewer && (
+                        <>
+                          <button onClick={() => openEdit(e)} className="p-1.5 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-2 transition-colors bg-transparent border-none cursor-pointer">
+                            <Pencil size={13} />
+                          </button>
+                          <button onClick={() => handleDeleteClick(e._id)} disabled={deleting === e._id}
+                            className="p-1.5 rounded-md text-text-tertiary hover:text-danger hover:bg-danger-light transition-colors bg-transparent border-none cursor-pointer disabled:opacity-50">
+                            {deleting === e._id ? <Spinner size={13} /> : <Trash2 size={13} />}
+                          </button>
+                        </>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

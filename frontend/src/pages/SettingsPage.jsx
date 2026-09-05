@@ -6,7 +6,7 @@ import {
   Button, Input, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter,
   Avatar, AvatarFallback, Badge, Spinner, SelectField, Separator,
 } from '@/components/ui'
-import { Copy, RefreshCw, UserMinus, Trash2, Shield, User, ArchiveRestore, Eye, EyeOff } from 'lucide-react'
+import { Copy, RefreshCw, UserMinus, Trash2, Shield, User, ArchiveRestore, Eye, EyeOff, Lock, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { projectsApi, authApi } from '@/utils/api'
 import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
@@ -32,6 +32,13 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const [deletingAcc, setDeletingAcc] = useState(false)
 
+  // Access request state (for viewers)
+  const [accessMsg, setAccessMsg] = useState('')
+  const [submittingReq, setSubmittingReq] = useState(false)
+  const [myRequest, setMyRequest] = useState(null)
+  // Access request review state (for owners/admins)
+  const [reviewingReqId, setReviewingReqId] = useState(null)
+
   useEffect(() => {
     if (user?.name) setUserName(user.name)
   }, [user?.name])
@@ -41,6 +48,13 @@ export default function SettingsPage() {
       setPForm({ name: project.name, description: project.description || '', location: project.location || '', budget: project.budget || '', currency: project.currency || 'INR' })
       setInviteCode(project.inviteCode)
       setRole(r)
+      // Find this user's latest access request
+      if (project.accessRequests && user) {
+        const myReq = [...(project.accessRequests || [])]
+          .reverse()
+          .find(ar => (ar.user?._id || ar.user)?.toString() === user._id?.toString())
+        setMyRequest(myReq || null)
+      }
     })
   }, [projectId])
 
@@ -73,6 +87,28 @@ export default function SettingsPage() {
       toast.success(`${userName} removed`)
       fetchProject(projectId)
     } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
+  }
+
+  const handleRequestAccess = async (e) => {
+    e.preventDefault()
+    setSubmittingReq(true)
+    try {
+      await projectsApi.requestAccess(projectId, accessMsg)
+      toast.success('Request sent! The project owner will review it.')
+      setMyRequest({ status: 'pending', message: accessMsg })
+      setAccessMsg('')
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to send request') }
+    finally { setSubmittingReq(false) }
+  }
+
+  const handleReviewRequest = async (reqId, status) => {
+    setReviewingReqId(reqId)
+    try {
+      await projectsApi.reviewAccessRequest(projectId, reqId, status)
+      toast.success(status === 'approved' ? 'Access granted!' : 'Request rejected')
+      fetchProject(projectId)
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
+    finally { setReviewingReqId(null) }
   }
 
   const archiveProject = async () => {
@@ -249,6 +285,104 @@ export default function SettingsPage() {
           })}
         </CardContent>
       </Card>
+
+      {/* Viewer: request edit access panel */}
+      {role === 'viewer' && (
+        <Card className="border-accent/30 bg-accent/5">
+          <CardHeader>
+            <CardTitle className="text-[15px] flex items-center gap-2">
+              <Lock size={15} className="text-accent" />
+              View-Only Access
+            </CardTitle>
+            <CardDescription>
+              You can view all project data but cannot add, edit, or delete records.
+              {myRequest?.status === 'pending' && ' Your request for edit access is pending review.'}
+              {myRequest?.status === 'approved' && ' Your access was upgraded — please refresh.'}
+              {myRequest?.status === 'rejected' && ' Your previous request was rejected. You can submit a new one.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {myRequest?.status === 'pending' ? (
+              <div className="flex items-center gap-2 text-sm text-text-secondary">
+                <Clock size={15} className="text-accent animate-pulse" />
+                Request pending owner review…
+              </div>
+            ) : (
+              <form onSubmit={handleRequestAccess} className="space-y-3">
+                <textarea
+                  value={accessMsg}
+                  onChange={e => setAccessMsg(e.target.value)}
+                  placeholder="Optional: tell the owner why you need edit access"
+                  maxLength={300}
+                  rows={2}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-surface text-text-primary placeholder:text-text-tertiary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all resize-none"
+                />
+                <Button type="submit" size="sm" loading={submittingReq}>
+                  Request edit access
+                </Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Owner/Admin: pending access requests */}
+      {isOwnerOrAdmin && currentProject.accessRequests?.some(ar => ar.status === 'pending') && (
+        <Card className="border-accent/20">
+          <CardHeader>
+            <CardTitle className="text-[15px] flex items-center gap-2">
+              <Clock size={15} className="text-accent" />
+              Pending Access Requests
+            </CardTitle>
+            <CardDescription>These viewers have requested edit (member) access.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-0 divide-y divide-border">
+            {currentProject.accessRequests
+              .filter(ar => ar.status === 'pending')
+              .map(ar => {
+                const arUser = ar.user
+                const arInitials = arUser?.name
+                  ? arUser.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+                  : '?'
+                return (
+                  <div key={ar._id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <Avatar className="h-9 w-9">
+                      <AvatarFallback className="bg-accent/15 text-accent text-xs font-semibold">{arInitials}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-text-primary truncate">{arUser?.name}</p>
+                      <p className="text-xs text-text-tertiary truncate">{arUser?.email}</p>
+                      {ar.message && (
+                        <p className="text-xs text-text-secondary mt-0.5 italic">"{ar.message}"</p>
+                      )}
+                    </div>
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 text-success hover:bg-success-light hover:text-success"
+                        disabled={reviewingReqId === ar._id}
+                        loading={reviewingReqId === ar._id}
+                        onClick={() => handleReviewRequest(ar._id, 'approved')}
+                      >
+                        <CheckCircle size={14} className="mr-1" /> Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 text-danger hover:bg-danger-light hover:text-danger"
+                        disabled={reviewingReqId === ar._id}
+                        onClick={() => handleReviewRequest(ar._id, 'rejected')}
+                      >
+                        <XCircle size={14} className="mr-1" /> Reject
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Account Profile Settings */}
       <Card className="border-white/10 bg-surface-2/40">
