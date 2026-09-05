@@ -39,6 +39,9 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
 
 // ── POST /api/v1/documents ────────────────────────────────────────────────────
 router.post('/', protect, projectMember(), uploadDocument.single('file'), catchAsync(async (req, res) => {
+  if (req.memberRole === 'viewer') {
+    throw new AppError('Viewers cannot upload documents. Request edit access first.', 403)
+  }
   if (!req.file) throw new AppError('File is required', 400)
 
   const { title, description, category, tags } = req.body
@@ -73,6 +76,9 @@ router.delete('/:id', protect, catchAsync(async (req, res) => {
   const project = await Project.findById(doc.project)
   const membership = project?.members.find(m => m.user.toString() === req.user._id.toString())
   if (!membership) throw new AppError('Not a member of this project', 403)
+  if (membership.role === 'viewer') {
+    throw new AppError('Viewers cannot delete documents. Request edit access first.', 403)
+  }
   const isPrivileged = ['owner', 'admin'].includes(membership.role)
   if (!isPrivileged && doc.uploadedBy.toString() !== req.user._id.toString()) {
     throw new AppError('You can only delete documents you uploaded', 403)

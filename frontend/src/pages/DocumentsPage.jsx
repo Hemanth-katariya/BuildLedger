@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useProjects } from '@/context/ProjectContext'
 import {
   Button, Input, Textarea, SelectField, Card, CardContent,
   Badge, Spinner, Empty,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose,
 } from '@/components/ui'
 import { formatDate, DOC_CATEGORIES } from '@/utils/helpers'
-import { Plus, ExternalLink, Trash2, Search } from 'lucide-react'
+import { Plus, ExternalLink, Trash2, Search, Eye } from 'lucide-react'
 import { documentsApi } from '@/utils/api'
 import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
@@ -16,6 +17,8 @@ const CAT_ICONS = { 'Floor Plan':'📐', Estimate:'📊', Contract:'📄', Recei
 
 export default function DocumentsPage() {
   const { projectId } = useParams()
+  const { currentProject } = useProjects()
+  const isViewer = currentProject?.memberRole === 'viewer'
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
   const [catFilter, setCatFilter] = useState('')
@@ -112,11 +115,21 @@ export default function DocumentsPage() {
           <h1 className="text-xl font-bold text-text-primary">Documents</h1>
           <p className="text-sm text-text-tertiary mt-1">Floor plans, contracts, permits & more</p>
         </div>
-        <Button size="sm" onClick={() => setShowUpload(true)}>
-          <Plus size={14} className="mr-1.5" />
-          Upload document
-        </Button>
+        {!isViewer && (
+          <Button size="sm" onClick={() => setShowUpload(true)}>
+            <Plus size={14} className="mr-1.5" />
+            Upload document
+          </Button>
+        )}
       </div>
+
+      {/* View-only banner */}
+      {isViewer && (
+        <div className="mb-5 flex items-center gap-2.5 px-4 py-2.5 rounded-lg bg-accent/8 border border-accent/20 text-sm text-accent">
+          <Eye size={15} className="shrink-0" />
+          <span>You have <strong>view-only access</strong>. Go to <strong>Settings → Request edit access</strong> to upload or manage documents.</span>
+        </div>
+      )}
 
       {/* Search + Category filters */}
       <div className="flex gap-3 mb-6 flex-wrap items-center">
@@ -166,10 +179,12 @@ export default function DocumentsPage() {
               title="No documents yet"
               subtitle="Upload floor plans, contracts, receipts and other project files."
               action={
-                <Button onClick={() => setShowUpload(true)} size="sm">
-                  <Plus size={14} className="mr-1.5" />
-                  Upload first document
-                </Button>
+                !isViewer && (
+                  <Button onClick={() => setShowUpload(true)} size="sm">
+                    <Plus size={14} className="mr-1.5" />
+                    Upload first document
+                  </Button>
+                )
               }
             />
           )
@@ -221,13 +236,15 @@ export default function DocumentsPage() {
                               >
                                 <ExternalLink size={14} />
                               </a>
-                              <button
-                                onClick={() => handleDelete(doc._id)}
-                                disabled={deleting === doc._id}
-                                className="text-danger hover:text-danger/80 transition-colors disabled:opacity-50"
-                              >
-                                {deleting === doc._id ? <Spinner size={13} /> : <Trash2 size={14} />}
-                              </button>
+                              {!isViewer && (
+                                <button
+                                  onClick={() => handleDelete(doc._id)}
+                                  disabled={deleting === doc._id}
+                                  className="text-danger hover:text-danger/80 transition-colors disabled:opacity-50"
+                                >
+                                  {deleting === doc._id ? <Spinner size={13} /> : <Trash2 size={14} />}
+                                </button>
+                              )}
                             </div>
                           </div>
                         </CardContent>

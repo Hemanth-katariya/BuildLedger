@@ -3,8 +3,15 @@ const { nanoid } = require('nanoid')
 
 const memberSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  role: { type: String, enum: ['owner', 'admin', 'member'], default: 'member' },
+  role: { type: String, enum: ['owner', 'admin', 'member', 'viewer'], default: 'viewer' },
   joinedAt: { type: Date, default: Date.now },
+})
+
+const accessRequestSchema = new mongoose.Schema({
+  user:      { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  status:    { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  message:   { type: String, maxlength: 300, default: '' },
+  createdAt: { type: Date, default: Date.now },
 })
 
 const projectSchema = new mongoose.Schema({
@@ -15,6 +22,7 @@ const projectSchema = new mongoose.Schema({
   currency: { type: String, default: 'INR', maxlength: 10 },
   inviteCode: { type: String, unique: true, default: () => nanoid(8).toUpperCase() },
   members: [memberSchema],
+  accessRequests: [accessRequestSchema],
   isArchived: { type: Boolean, default: false },
   isDeleted: { type: Boolean, default: false },
   deletedAt: { type: Date, default: null }

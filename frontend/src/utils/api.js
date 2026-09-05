@@ -63,16 +63,19 @@ export const authApi = {
 }
 
 export const projectsApi = {
-  list:             (params)         => api.get('/api/v1/projects', { params }),
-  get:              (id)             => api.get(`/api/v1/projects/${id}`),
-  create:           (data)           => api.post('/api/v1/projects', data),
-  update:           (id, data)       => api.patch(`/api/v1/projects/${id}`, data),
-  join:             (inviteCode)     => api.post('/api/v1/projects/join', { inviteCode }),
-  regenerateInvite: (id)             => api.post(`/api/v1/projects/${id}/regenerate-invite`),
-  removeMember:     (pid, uid)       => api.delete(`/api/v1/projects/${pid}/members/${uid}`),
-  archive:          (id)             => api.patch(`/api/v1/projects/${id}/archive`),
-  unarchive:        (id)             => api.patch(`/api/v1/projects/${id}/unarchive`),
+  list:                (params)              => api.get('/api/v1/projects', { params }),
+  get:                 (id)                  => api.get(`/api/v1/projects/${id}`),
+  create:              (data)                => api.post('/api/v1/projects', data),
+  update:              (id, data)            => api.patch(`/api/v1/projects/${id}`, data),
+  join:                (inviteCode)          => api.post('/api/v1/projects/join', { inviteCode }),
+  regenerateInvite:    (id)                  => api.post(`/api/v1/projects/${id}/regenerate-invite`),
+  removeMember:        (pid, uid)            => api.delete(`/api/v1/projects/${pid}/members/${uid}`),
+  archive:             (id)                  => api.patch(`/api/v1/projects/${id}/archive`),
+  unarchive:           (id)                  => api.patch(`/api/v1/projects/${id}/unarchive`),
+  requestAccess:       (id, message)         => api.post(`/api/v1/projects/${id}/request-access`, { message }),
+  reviewAccessRequest: (pid, reqId, status)  => api.patch(`/api/v1/projects/${pid}/access-requests/${reqId}`, { status }),
 }
+
 
 export const expensesApi = {
   list:     (params)    => api.get('/api/v1/expenses', { params }),

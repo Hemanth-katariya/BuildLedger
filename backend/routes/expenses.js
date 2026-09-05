@@ -77,6 +77,9 @@ router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
 
 // ── POST /api/v1/expenses ─────────────────────────────────────────────────────
 router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catchAsync(async (req, res) => {
+  if (req.memberRole === 'viewer') {
+    throw new AppError('Viewers cannot add expenses. Request edit access first.', 403)
+  }
   const { personName, amount, category, date, notes, paymentMode, tags } = req.body
 
   if (!personName || !amount || !category || !date) {
@@ -198,6 +201,9 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
   const project = await Project.findById(expense.project)
   const membership = project?.members.find(m => m.user.toString() === req.user._id.toString())
   if (!membership) throw new AppError('Not a member of this project', 403)
+  if (membership.role === 'viewer') {
+    throw new AppError('Viewers cannot edit expenses. Request edit access first.', 403)
+  }
   if (!canManageRecord(expense, req.user._id, membership.role)) {
     throw new AppError('You can only edit records you created', 403)
   }
