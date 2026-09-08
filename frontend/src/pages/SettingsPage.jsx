@@ -285,7 +285,7 @@ export default function SettingsPage() {
                   </p>
                   <p className="text-xs text-text-tertiary truncate">{m.user?.email}</p>
                 </div>
-                {canEditRole ? (
+                {(role === 'owner' || (role === 'admin' && m.role !== 'admin')) && m.role !== 'owner' && m.user?._id && m.user._id !== user?._id ? (
                   <select
                     value={m.role}
                     onChange={e => changeMemberRole(m.user._id, e.target.value)}
@@ -300,7 +300,7 @@ export default function SettingsPage() {
                     {m.role}
                   </Badge>
                 )}
-                {canRemoveMember && (
+                {role === 'owner' && m.role !== 'owner' && m.user?._id && m.user._id !== user?._id && (
                   <Button
                     variant="ghost"
                     size="icon"
