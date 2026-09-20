@@ -29,6 +29,7 @@ const createProjectSchema = z.object({
   location: z.string().trim().max(200).optional(),
   budget: z.coerce.number().nonnegative().optional().default(0),
   currency: z.string().max(10).optional().default('INR'),
+  gstin: z.string().trim().max(20).optional(),
 })
 
 const createExpenseSchema = z.object({
@@ -38,6 +39,7 @@ const createExpenseSchema = z.object({
   category: z.enum(CATEGORIES),
   date: z.coerce.date(),
   notes: z.string().trim().max(1000).optional(),
+  invoiceNumber: z.string().trim().max(100).optional(),
   paymentMode: z.enum(PAYMENT_MODES).optional().default('Cash'),
   tags: z.string().optional(), // JSON string, parsed separately
 })

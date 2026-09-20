@@ -2,9 +2,11 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useParams, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import toast from 'react-hot-toast'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { ProjectProvider } from '@/context/ProjectContext'
+import { flushQueue, pendingCount } from '@/utils/offlineQueue'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
 import { Spinner } from '@/components/ui'
@@ -26,6 +28,27 @@ import { pageView } from '@/utils/analytics'
 function Analytics() {
   const location = useLocation()
   useEffect(() => { pageView(location.pathname + location.search) }, [location])
+  return null
+}
+
+// Flushes any expenses queued while offline (see utils/offlineQueue.js) as soon
+// as the browser regains connectivity, and once on initial load in case the
+// tab was reopened after being offline.
+function OfflineSync() {
+  useEffect(() => {
+    const trySync = () => {
+      if (!localStorage.getItem('token')) return // avoid syncing as a logged-out/expired session
+      if (pendingCount() === 0) return
+      flushQueue().then(({ synced }) => {
+        if (synced > 0) {
+          toast.success(`Synced ${synced} expense${synced !== 1 ? 's' : ''} saved while offline`)
+        }
+      })
+    }
+    trySync()
+    window.addEventListener('online', trySync)
+    return () => window.removeEventListener('online', trySync)
+  }, [])
   return null
 }
 
@@ -97,6 +120,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Analytics />
+      <OfflineSync />
       <AuthProvider>
         <ProjectProvider>
           <Toaster

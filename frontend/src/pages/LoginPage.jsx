@@ -3,15 +3,26 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { Mail, Lock, Eye, EyeOff, HardHat, ArrowRight, BarChart3, Shield, Zap } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton'
 import authBg from '@/assets/images/auth-bg.png'
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, loginWithGoogle } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+
+  const handleGoogleCredential = async (credential) => {
+    setError('')
+    try {
+      await loginWithGoogle(credential)
+      navigate('/projects')
+    } catch (err) {
+      setError(err.response?.data?.message || 'Google sign-in failed. Please try again.')
+    }
+  }
 
   const handleSubmit = async e => {
     e.preventDefault()
@@ -152,6 +163,17 @@ export default function LoginPage() {
               Sign In <ArrowRight size={16} className="ml-2" />
             </Button>
           </form>
+
+          {Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) && (
+            <>
+              <div className="relative flex items-center gap-3">
+                <div className="flex-1 h-px bg-white/10" />
+                <span className="text-xs text-text-tertiary">or</span>
+                <div className="flex-1 h-px bg-white/10" />
+              </div>
+              <GoogleSignInButton onCredential={handleGoogleCredential} onError={(e) => setError(e.message)} />
+            </>
+          )}
 
           <div className="border-t border-white/10 pt-6 text-center">
             <p className="text-sm text-text-secondary">

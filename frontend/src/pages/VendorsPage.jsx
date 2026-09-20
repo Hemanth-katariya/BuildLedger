@@ -6,7 +6,7 @@ import {
   StatCard, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Separator,
 } from '@/components/ui'
 import { formatCurrency, formatDate, CATEGORY_COLORS } from '@/utils/helpers'
-import { Search, Users, DollarSign, CreditCard, Calendar } from 'lucide-react'
+import { Search, Users, DollarSign, CreditCard, Calendar, Phone, Pencil, Check, X } from 'lucide-react'
 import { vendorsApi, expensesApi } from '@/utils/api'
 import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
@@ -77,17 +77,24 @@ export default function VendorsPage() {
   const [selected, setSelected] = useState(null)
   const [vendorExpenses, setVendorExpenses] = useState([])
   const [loadingExp, setLoadingExp] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [profileForm, setProfileForm] = useState({ phone: '', gstin: '', notes: '' })
+  const [savingProfile, setSavingProfile] = useState(false)
+  const isViewer = currentProject?.memberRole === 'viewer'
   const currency = currentProject?.currency || 'INR'
 
-  useEffect(() => {
+  const loadVendors = () =>
     vendorsApi.list(projectId)
       .then(res => setVendors(res.data.vendors))
       .catch(() => toast.error('Failed to load vendors'))
       .finally(() => setLoading(false))
-  }, [projectId])
+
+  useEffect(() => { loadVendors() }, [projectId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectVendor = async (vendor) => {
     setSelected(vendor)
+    setEditingProfile(false)
+    setProfileForm({ phone: vendor.phone || '', gstin: vendor.gstin || '', notes: vendor.notes || '' })
     setLoadingExp(true)
     try {
       const res = await expensesApi.list({ projectId, search: vendor._id, limit: 100 })
@@ -95,6 +102,20 @@ export default function VendorsPage() {
       setVendorExpenses(res.data.expenses.filter(e => e.personName === vendor._id))
     } catch { toast.error('Failed to load vendor details') }
     finally { setLoadingExp(false) }
+  }
+
+  const handleSaveProfile = async () => {
+    setSavingProfile(true)
+    try {
+      await vendorsApi.saveProfile(projectId, { name: selected._id, ...profileForm })
+      toast.success('Vendor details saved')
+      setEditingProfile(false)
+      const res = await vendorsApi.list(projectId)
+      setVendors(res.data.vendors)
+      const updated = res.data.vendors.find(v => v._id === selected._id)
+      if (updated) setSelected(updated)
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save') }
+    finally { setSavingProfile(false) }
   }
 
   const filtered = vendors.filter(v => !search || v._id.toLowerCase().includes(search.toLowerCase()))
@@ -201,7 +222,17 @@ export default function VendorsPage() {
               <CardContent className="p-6">
                 {/* Vendor header */}
                 <div className="mb-6">
-                  <h2 className="text-lg font-bold text-text-primary mb-4">{selected._id}</h2>
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-lg font-bold text-text-primary">{selected._id}</h2>
+                    {!isViewer && !editingProfile && (
+                      <button
+                        onClick={() => setEditingProfile(true)}
+                        className="flex items-center gap-1 text-xs text-accent hover:text-accent-dark bg-transparent border-none cursor-pointer"
+                      >
+                        <Pencil size={12} /> {selected.phone || selected.gstin || selected.notes ? 'Edit details' : 'Add contact details'}
+                      </button>
+                    )}
+                  </div>
                   <div className="flex gap-5 flex-wrap">
                     {[
                       { label: 'Total paid', value: formatCurrency(selected.totalPaid, currency), accent: true },
@@ -219,6 +250,55 @@ export default function VendorsPage() {
                       </div>
                     ))}
                   </div>
+
+                  {editingProfile ? (
+                    <div className="mt-4 p-4 rounded-xl bg-surface-2 border border-border space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-text-secondary">Phone</label>
+                          <input
+                            value={profileForm.phone}
+                            onChange={e => setProfileForm(f => ({ ...f, phone: e.target.value }))}
+                            placeholder="+91 98765 43210"
+                            className="flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-text-secondary">GSTIN</label>
+                          <input
+                            value={profileForm.gstin}
+                            onChange={e => setProfileForm(f => ({ ...f, gstin: e.target.value.toUpperCase() }))}
+                            placeholder="22AAAAA0000A1Z5"
+                            className="flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary font-mono focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-text-secondary">Notes</label>
+                        <textarea
+                          value={profileForm.notes}
+                          onChange={e => setProfileForm(f => ({ ...f, notes: e.target.value }))}
+                          rows={2}
+                          placeholder="Advance paid, credit terms, etc."
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-surface text-text-primary outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent resize-none"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button onClick={() => setEditingProfile(false)} className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:bg-surface border border-border bg-transparent cursor-pointer">
+                          <X size={12} /> Cancel
+                        </button>
+                        <button onClick={handleSaveProfile} disabled={savingProfile} className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md text-white bg-accent hover:bg-accent-dark border-none cursor-pointer disabled:opacity-50">
+                          <Check size={12} /> {savingProfile ? 'Saving…' : 'Save'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (selected.phone || selected.gstin || selected.notes) ? (
+                    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-secondary">
+                      {selected.phone && <span className="flex items-center gap-1.5"><Phone size={12} className="text-accent" /> {selected.phone}</span>}
+                      {selected.gstin && <span className="font-mono">{selected.gstin}</span>}
+                      {selected.notes && <span className="italic">"{selected.notes}"</span>}
+                    </div>
+                  ) : null}
                 </div>
 
                 <Separator className="mb-5" />

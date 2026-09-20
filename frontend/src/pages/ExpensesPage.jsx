@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useProjects } from '@/context/ProjectContext'
 import {
   Button, Input, Textarea, Badge, Spinner, Empty, SelectField,
@@ -7,17 +7,125 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui'
-import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES, CATEGORY_COLORS } from '@/utils/helpers'
-import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt, Sparkles, Eye } from 'lucide-react'
-import { expensesApi } from '@/utils/api'
+import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES } from '@/utils/helpers'
+import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt, Sparkles, Eye, Repeat, WifiOff } from 'lucide-react'
+import { expensesApi, recurringApi, vendorsApi } from '@/utils/api'
+import { queueExpense, isNetworkError, pendingCount } from '@/utils/offlineQueue'
 import toast from 'react-hot-toast'
 import { trackEvent } from '@/utils/analytics'
 
-const EMPTY_FORM = { personName: '', amount: '', category: 'Labor', date: '', notes: '', paymentMode: 'Cash', tags: '' }
+const EMPTY_FORM = { personName: '', amount: '', category: 'Labor', date: '', notes: '', invoiceNumber: '', paymentMode: 'Cash', tags: '' }
 const CAT_BADGE = { Labor:'labor', Materials:'materials', Equipment:'equipment', Transport:'transport', Permits:'permits', Miscellaneous:'misc' }
+
+function RecurringDialog({ open, onOpenChange, projectId }) {
+  const [templates, setTemplates] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [form, setForm] = useState({ personName: '', amount: '', category: 'Labor', frequency: 'monthly', dayOfPeriod: '1' })
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(() => {
+    setLoading(true)
+    recurringApi.list(projectId).then(res => setTemplates(res.data.templates)).catch(() => {}).finally(() => setLoading(false))
+  }, [projectId])
+
+  useEffect(() => { if (open) load() }, [open, load])
+
+  const handleCreate = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    try {
+      await recurringApi.create(projectId, {
+        ...form,
+        amount: parseFloat(form.amount),
+        dayOfPeriod: parseInt(form.dayOfPeriod),
+      })
+      toast.success('Recurring expense scheduled')
+      setForm({ personName: '', amount: '', category: 'Labor', frequency: 'monthly', dayOfPeriod: '1' })
+      load()
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to schedule') }
+    finally { setSaving(false) }
+  }
+
+  const toggle = async (t) => {
+    try {
+      await recurringApi.toggle(t._id, !t.active)
+      load()
+    } catch { toast.error('Failed to update') }
+  }
+
+  const remove = async (t) => {
+    if (!confirm(`Stop the recurring "${t.personName}" expense?`)) return
+    try {
+      await recurringApi.delete(t._id)
+      load()
+    } catch { toast.error('Failed to delete') }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Recurring expenses</DialogTitle>
+          <DialogDescription>Auto-log fixed costs like monthly labor wages or equipment rental.</DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleCreate} className="grid grid-cols-2 gap-2.5 mt-2 pb-4 border-b border-border">
+          <Input placeholder="Vendor / person" value={form.personName} onChange={e => setForm(f => ({ ...f, personName: e.target.value }))} required />
+          <Input type="number" placeholder="Amount" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required min="0.01" step="0.01" />
+          <SelectField value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+            {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+          </SelectField>
+          <SelectField value={form.frequency} onChange={e => setForm(f => ({ ...f, frequency: e.target.value, dayOfPeriod: '1' }))}>
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+          </SelectField>
+          {form.frequency === 'monthly' ? (
+            <Input type="number" min="1" max="28" placeholder="Day of month (1-28)" value={form.dayOfPeriod}
+              onChange={e => setForm(f => ({ ...f, dayOfPeriod: e.target.value }))} required />
+          ) : (
+            <SelectField value={form.dayOfPeriod} onChange={e => setForm(f => ({ ...f, dayOfPeriod: e.target.value }))}>
+              {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d, i) => <option key={d} value={i}>{d}</option>)}
+            </SelectField>
+          )}
+          <Button type="submit" size="sm" loading={saving} className="col-span-2">
+            <Plus size={14} className="mr-1" /> Schedule
+          </Button>
+        </form>
+
+        <div className="pt-1 max-h-[240px] overflow-y-auto space-y-2">
+          {loading ? (
+            <div className="flex justify-center py-6"><Spinner size={18} /></div>
+          ) : templates.length === 0 ? (
+            <p className="text-sm text-text-tertiary text-center py-4">No recurring expenses yet.</p>
+          ) : (
+            templates.map(t => (
+              <div key={t._id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-surface-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-text-primary truncate">{t.personName} · {formatCurrency(t.amount)}</p>
+                  <p className="text-[11px] text-text-tertiary">
+                    {t.category} · {t.frequency} · next {formatDate(t.nextRunDate)} {!t.active && '· paused'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => toggle(t)}>
+                    {t.active ? 'Pause' : 'Resume'}
+                  </Button>
+                  <button onClick={() => remove(t)} className="p-1.5 rounded-md text-text-tertiary hover:text-danger hover:bg-danger-light transition-colors bg-transparent border-none cursor-pointer">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 export default function ExpensesPage() {
   const { projectId } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { currentProject, fetchProject } = useProjects()
   const [expenses, setExpenses] = useState([])
   const [total, setTotal] = useState(0)
@@ -25,7 +133,7 @@ export default function ExpensesPage() {
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(1)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(searchParams.get('search') || '')
   const [category, setCategory] = useState('')
   const [filterDate, setFilterDate] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -37,7 +145,26 @@ export default function ExpensesPage() {
   const [deleteTargetId, setDeleteTargetId] = useState(null)
   const [scanning, setScanning] = useState(false)
   const [reviewing, setReviewing] = useState(null)
+  const [showRecurring, setShowRecurring] = useState(false)
+  const [offlineCount, setOfflineCount] = useState(() => pendingCount(projectId))
+  const [vendorNames, setVendorNames] = useState([])
   const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    vendorsApi.list(projectId).then(res => setVendorNames(res.data.vendors.map(v => v._id))).catch(() => {})
+  }, [projectId])
+
+  // Keep the offline-queue banner in sync if a background sync (App.jsx) completes
+  // while this page happens to be open.
+  useEffect(() => {
+    const refresh = () => setOfflineCount(pendingCount(projectId))
+    window.addEventListener('online', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [projectId])
 
   const fetchExpenses = useCallback(async (p = 1) => {
     setLoading(true)
@@ -65,6 +192,14 @@ export default function ExpensesPage() {
   useEffect(() => { fetchExpenses(1) }, [fetchExpenses])
   useEffect(() => { fetchProject(projectId).catch(() => {}) }, [projectId, fetchProject])
 
+  // Keep the URL in sync so a header-search deep link (?search=...) both
+  // pre-fills and stays shareable/bookmarkable.
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (search) next.set('search', search); else next.delete('search')
+    setSearchParams(next, { replace: true })
+  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const canReview = ['owner', 'admin'].includes(currentProject?.memberRole)
   const isViewer  = currentProject?.memberRole === 'viewer'
 
@@ -91,7 +226,7 @@ export default function ExpensesPage() {
 
   const openEdit = (e) => {
     setEditing(e)
-    setForm({ personName: e.personName, amount: e.amount, category: e.category, date: formatDateInput(e.date), notes: e.notes || '', paymentMode: e.paymentMode, tags: e.tags?.join(', ') || '' })
+    setForm({ personName: e.personName, amount: e.amount, category: e.category, date: formatDateInput(e.date), notes: e.notes || '', invoiceNumber: e.invoiceNumber || '', paymentMode: e.paymentMode, tags: e.tags?.join(', ') || '' })
     setReceipt(null)
     setShowForm(true)
   }
@@ -99,16 +234,20 @@ export default function ExpensesPage() {
   const handleSubmit = async (ev) => {
     ev.preventDefault()
     setSaving(true)
+    const fields = {
+      personName: form.personName,
+      amount: form.amount,
+      category: form.category,
+      date: form.date,
+      notes: form.notes,
+      invoiceNumber: form.invoiceNumber,
+      paymentMode: form.paymentMode,
+      tags: JSON.stringify(form.tags.split(',').map(t => t.trim()).filter(Boolean)),
+    }
     try {
       const fd = new FormData()
       fd.append('projectId', projectId)
-      fd.append('personName', form.personName)
-      fd.append('amount', form.amount)
-      fd.append('category', form.category)
-      fd.append('date', form.date)
-      fd.append('notes', form.notes)
-      fd.append('paymentMode', form.paymentMode)
-      fd.append('tags', JSON.stringify(form.tags.split(',').map(t => t.trim()).filter(Boolean)))
+      Object.entries(fields).forEach(([k, v]) => fd.append(k, v))
       if (receipt) fd.append('receipt', receipt)
 
       if (editing) {
@@ -125,7 +264,18 @@ export default function ExpensesPage() {
       }
       setShowForm(false)
       fetchExpenses(editing ? page : 1)
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save') }
+    } catch (err) {
+      // Offline fallback: only for new, receipt-less entries — files can't be
+      // queued in localStorage, so those still need a real connection.
+      if (!editing && !receipt && isNetworkError(err)) {
+        const count = queueExpense(projectId, fields)
+        setOfflineCount(count)
+        toast('Saved offline — will sync automatically when back online.', { icon: '📡' })
+        setShowForm(false)
+      } else {
+        toast.error(err.response?.data?.message || 'Failed to save')
+      }
+    }
     finally { setSaving(false) }
   }
 
@@ -146,7 +296,7 @@ export default function ExpensesPage() {
   const handleScanReceipt = async (e) => {
     const file = e.target.files[0]
     if (!file) return
-    
+
     setScanning(true)
     const toastId = toast.loading('Analyzing receipt with AI...')
     try {
@@ -155,9 +305,9 @@ export default function ExpensesPage() {
       // Pass a dummy projectId because uploadReceipt middleware needs it
       fd.append('projectId', projectId)
       const res = await expensesApi.parseReceipt(fd)
-      
+
       const { personName, amount, category, date, notes } = res.data.extractedData
-      
+
       setForm(prev => ({
         ...prev,
         personName: personName || prev.personName,
@@ -166,7 +316,7 @@ export default function ExpensesPage() {
         date: date || prev.date,
         notes: notes || prev.notes,
       }))
-      
+
       setReceipt(file) // Auto-attach the receipt to the form
       toast.success('Receipt scanned successfully!', { id: toastId })
     } catch (err) {
@@ -201,6 +351,11 @@ export default function ExpensesPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          {!isViewer && (
+            <Button variant="outline" size="sm" onClick={() => setShowRecurring(true)}>
+              <Repeat size={14} /> Recurring
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download size={14} /> Export CSV
           </Button>
@@ -211,6 +366,14 @@ export default function ExpensesPage() {
           )}
         </div>
       </div>
+
+      {/* Offline queue banner */}
+      {offlineCount > 0 && (
+        <div className="mb-4 flex items-center gap-2.5 px-4 py-2.5 rounded-lg bg-warning-light border border-warning/20 text-sm text-warning">
+          <WifiOff size={15} className="shrink-0" />
+          <span>{offlineCount} expense{offlineCount !== 1 ? 's' : ''} saved offline, waiting to sync once you're back online.</span>
+        </div>
+      )}
 
       {/* View-only banner for viewers */}
       {isViewer && (
@@ -288,7 +451,13 @@ export default function ExpensesPage() {
                   <TableCell className="text-text-secondary text-[13px]">{formatDate(e.date)}</TableCell>
                   <TableCell>
                     <p className="text-sm font-medium text-text-primary">{e.personName}</p>
-                    {e.notes && <p className="text-xs text-text-tertiary truncate max-w-[240px]">{e.notes}</p>}
+                    {(e.notes || e.invoiceNumber) && (
+                      <p className="text-xs text-text-tertiary truncate max-w-[240px]">
+                        {e.invoiceNumber && <span className="font-mono">#{e.invoiceNumber}</span>}
+                        {e.invoiceNumber && e.notes && ' · '}
+                        {e.notes}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge variant={CAT_BADGE[e.category] || 'secondary'}>{e.category}</Badge>
@@ -392,8 +561,13 @@ export default function ExpensesPage() {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 mt-2">
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Person / Vendor *" placeholder="Ramesh (Mason)" value={form.personName}
-                onChange={e => setForm(p => ({ ...p, personName: e.target.value }))} required />
+              <div>
+                <Input label="Person / Vendor *" placeholder="Ramesh (Mason)" value={form.personName} list="vendor-suggestions"
+                  onChange={e => setForm(p => ({ ...p, personName: e.target.value }))} required />
+                <datalist id="vendor-suggestions">
+                  {vendorNames.map(name => <option key={name} value={name} />)}
+                </datalist>
+              </div>
               <Input label="Amount *" type="number" placeholder="25000" value={form.amount}
                 onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} required min="0.01" step="0.01" />
             </div>
@@ -406,10 +580,14 @@ export default function ExpensesPage() {
               </SelectField>
               <Input label="Date *" type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} required />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="Invoice / bill number (optional)" placeholder="INV-1042" value={form.invoiceNumber}
+                onChange={e => setForm(p => ({ ...p, invoiceNumber: e.target.value }))} />
+              <Input label="Tags (comma-separated)" placeholder="sand, bricks, phase-1" value={form.tags}
+                onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} />
+            </div>
             <Textarea label="Notes (optional)" placeholder="Details about this payment…" value={form.notes}
               onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
-            <Input label="Tags (comma-separated)" placeholder="sand, bricks, phase-1" value={form.tags}
-              onChange={e => setForm(p => ({ ...p, tags: e.target.value }))} />
             <div>
               <label className="text-sm font-medium text-text-secondary block mb-1.5">Receipt (optional)</label>
               <input type="file" accept="image/*,.pdf" onChange={e => setReceipt(e.target.files[0])}
@@ -417,6 +595,11 @@ export default function ExpensesPage() {
               {editing?.receipt?.url && !receipt && (
                 <p className="text-xs text-text-tertiary mt-1.5">
                   Existing: <a href={editing.receipt.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">View</a>
+                </p>
+              )}
+              {!editing && (
+                <p className="text-[11px] text-text-tertiary mt-1.5">
+                  No signal at the site? Leave the receipt blank — entries without a receipt file can be saved offline and will sync automatically.
                 </p>
               )}
             </div>
@@ -427,6 +610,8 @@ export default function ExpensesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <RecurringDialog open={showRecurring} onOpenChange={setShowRecurring} projectId={projectId} />
     </div>
   )
 }

@@ -43,9 +43,14 @@ export function ProjectProvider({ children }) {
 
   const joinProject = async (inviteCode) => {
     const res = await projectsApi.join(inviteCode)
-    trackEvent('join_project')                                          
+    // Gated projects (requireJoinApproval) don't add a member immediately —
+    // the request is queued and there's no project to show yet.
+    if (res.data.status === 'pending') {
+      return { pending: true, message: res.data.message }
+    }
+    trackEvent('join_project')
     setProjects(prev => [{ ...res.data.project, totalSpent: 0 }, ...prev])
-    return res.data.project
+    return { pending: false, project: res.data.project }
   }
 
   const unarchiveProject = async (id, params) => {

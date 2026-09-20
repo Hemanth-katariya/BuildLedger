@@ -141,6 +141,17 @@ export function AuthProvider({ children }) {
     return newUser
   }
 
+  const loginWithGoogle = async (credential) => {
+    const res = await authApi.google(credential)
+    const { token, user: googleUser } = res.data
+    localStorage.setItem('token', token)
+    cacheUser(googleUser)
+    setUser(googleUser)
+    scheduleRefresh(token)
+    trackEvent('login', { method: 'google' })
+    return googleUser
+  }
+
   const logout = () => {
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
     localStorage.removeItem('token')
@@ -159,7 +170,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser, deleteAccount }}>
+    <AuthContext.Provider value={{ user, loading, login, register, loginWithGoogle, logout, updateUser, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   )

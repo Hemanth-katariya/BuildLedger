@@ -17,13 +17,19 @@ const parseTags = (tags) => {
   }
 }
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 // ── GET /api/v1/documents ─────────────────────────────────────────────────────
 router.get('/', protect, projectMember(), catchAsync(async (req, res) => {
-  const { category, page = 1, limit = 30 } = req.query
+  const { category, search, page = 1, limit = 30 } = req.query
 
   // ✅ CHANGED: added deletedAt: null so soft-deleted docs stay hidden
   const filter = { project: req.project._id, deletedAt: null }
   if (category) filter.category = category
+  if (search) {
+    const re = new RegExp(escapeRegex(search), 'i')
+    filter.$or = [{ title: re }, { description: re }, { tags: { $in: [re] } }]
+  }
 
   const skip = (parseInt(page) - 1) * parseInt(limit)
   const [documents, total] = await Promise.all([

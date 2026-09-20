@@ -124,7 +124,7 @@ export default function DashboardPage() {
 
       {/* Category + Vendor Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
-        {/* By Category */}
+        {/* By Category — compares against the per-category budget set in Settings when one exists */}
         <Card>
           <CardHeader>
             <CardTitle className="text-[14px]">By category</CardTitle>
@@ -135,20 +135,33 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-3">
                 {analytics.byCategory.map(c => {
-                  const pct = totalSpent > 0 ? (c.total / totalSpent) * 100 : 0
+                  const categoryBudget = currentProject.categoryBudgets?.[c._id]
+                  const hasCategoryBudget = categoryBudget > 0
+                  const pct = hasCategoryBudget
+                    ? Math.min(100, (c.total / categoryBudget) * 100)
+                    : (totalSpent > 0 ? (c.total / totalSpent) * 100 : 0)
+                  const isOver = hasCategoryBudget && c.total > categoryBudget
                   const col = CATEGORY_COLORS[c._id] || { color: 'var(--text-secondary)', bg: 'var(--surface-2)' }
                   return (
                     <div key={c._id}>
                       <div className="flex justify-between mb-1.5">
                         <span className="text-sm font-medium text-text-primary">{c._id}</span>
-                        <span className="text-sm text-text-secondary">{formatCurrency(c.total, currentProject.currency)}</span>
+                        <span className={`text-sm ${isOver ? 'text-danger font-semibold' : 'text-text-secondary'}`}>
+                          {formatCurrency(c.total, currentProject.currency)}
+                          {hasCategoryBudget && ` / ${formatCurrency(categoryBudget, currentProject.currency)}`}
+                        </span>
                       </div>
                       <div className="h-1.5 bg-surface-2 rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-700"
-                          style={{ width: `${pct}%`, background: col.color }}
+                          style={{ width: `${pct}%`, background: isOver ? 'var(--color-danger, #ef4444)' : col.color }}
                         />
                       </div>
+                      {isOver && (
+                        <p className="text-[11px] text-danger mt-1">
+                          Over budget by {formatCurrency(c.total - categoryBudget, currentProject.currency)}
+                        </p>
+                      )}
                     </div>
                   )
                 })}
