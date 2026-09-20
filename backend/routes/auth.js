@@ -1,15 +1,27 @@
 // backend/routes/auth.js
 const router = require('express').Router()
 const jwt    = require('jsonwebtoken')
-const crypto = require('crypto')                                       
+const crypto = require('crypto')
 const User   = require('../models/User')
 const { protect }  = require('../middleware/auth')
 const { catchAsync, AppError } = require('../middleware/errorHandler')
 const { validate, registerSchema, loginSchema, changePasswordSchema } = require('../validators')
-const { sendPasswordResetEmail } = require('../utils/mailer')         
+const { sendPasswordResetEmail } = require('../utils/mailer')
 
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '30d' })
+
+// Lazily constructed — GOOGLE_CLIENT_ID is optional, so Google Sign-In is only
+// wired up when the founder has actually created an OAuth client and set it.
+let googleClient = null
+const getGoogleClient = () => {
+  if (!process.env.GOOGLE_CLIENT_ID) return null
+  if (!googleClient) {
+    const { OAuth2Client } = require('google-auth-library')
+    googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
+  }
+  return googleClient
+}
 
 // POST /api/v1/auth/register
 router.post('/register', validate(registerSchema), catchAsync(async (req, res) => {
@@ -149,6 +161,47 @@ router.post('/reset-password/:token', catchAsync(async (req, res) => {
   // Log them in immediately
   const token = signToken(user._id)
   res.json({ status: 'success', token, message: 'Password reset successfully' })
+}))
+
+// POST /api/v1/auth/google
+// Frontend obtains an ID token via Google Identity Services and posts it here.
+// We verify it server-side (never trust a client-decoded token) and either
+// log an existing user in or create a new password-less account.
+router.get('/google/status', (req, res) => {
+  res.json({ status: 'success', enabled: Boolean(process.env.GOOGLE_CLIENT_ID) })
+})
+
+router.post('/google', catchAsync(async (req, res) => {
+  const client = getGoogleClient()
+  if (!client) throw new AppError('Google Sign-In is not configured on this server', 501)
+
+  const { credential } = req.body
+  if (!credential) throw new AppError('Missing Google credential', 400)
+
+  let payload
+  try {
+    const ticket = await client.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID })
+    payload = ticket.getPayload()
+  } catch (err) {
+    throw new AppError('Invalid or expired Google credential', 401)
+  }
+
+  const { sub: googleId, email, name, email_verified: emailVerified } = payload
+  if (!emailVerified) throw new AppError('Google account email is not verified', 401)
+
+  let user = await User.findOne({ $or: [{ googleId }, { email: email.toLowerCase() }] })
+
+  if (!user) {
+    const isAdmin = email.toLowerCase() === 'buildledger26@gmail.com'
+    user = await User.create({ name, email: email.toLowerCase(), googleId, isAdmin })
+  } else if (!user.googleId) {
+    // Existing password account signing in with Google for the first time — link it.
+    user.googleId = googleId
+    await user.save({ validateBeforeSave: false })
+  }
+
+  const token = signToken(user._id)
+  res.json({ status: 'success', token, user })
 }))
 
 module.exports = router

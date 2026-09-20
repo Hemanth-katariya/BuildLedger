@@ -6,8 +6,12 @@ import {
   Button, Input, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter,
   Avatar, AvatarFallback, Badge, Spinner, SelectField, Separator,
 } from '@/components/ui'
-import { Copy, RefreshCw, UserMinus, Trash2, Shield, User, ArchiveRestore, Eye, EyeOff, Lock, CheckCircle, XCircle, Clock } from 'lucide-react'
+import {
+  Copy, RefreshCw, UserMinus, Trash2, Shield, User, ArchiveRestore, Eye, EyeOff, Lock,
+  CheckCircle, XCircle, Clock, Receipt as ReceiptIcon, History, UserPlus, ShieldAlert,
+} from 'lucide-react'
 import { projectsApi, authApi } from '@/utils/api'
+import { formatCurrency, formatDate, CATEGORIES } from '@/utils/helpers'
 import { cn } from '@/lib/utils'
 import toast from 'react-hot-toast'
 
@@ -17,11 +21,20 @@ export default function SettingsPage() {
   const { user, updateUser } = useAuth()
   const navigate = useNavigate()
 
-  const [pForm, setPForm] = useState({ name: '', description: '', location: '', budget: '', currency: 'INR' })
+  const [pForm, setPForm] = useState({ name: '', description: '', location: '', budget: '', currency: 'INR', gstin: '', requireJoinApproval: false })
+  const [categoryBudgets, setCategoryBudgets] = useState({})
   const [saving, setSaving] = useState(false)
   const [inviteCode, setInviteCode] = useState('')
   const [regenerating, setRegenerating] = useState(false)
   const [role, setRole] = useState('member')
+
+  // Join requests (gated invite-join) — owner/admin review
+  const [joinRequests, setJoinRequests] = useState([])
+  const [reviewingJoinId, setReviewingJoinId] = useState(null)
+
+  // Project audit log
+  const [auditLogs, setAuditLogs] = useState(null)
+  const [loadingAudit, setLoadingAudit] = useState(false)
 
   // User Profile & Security States
   const [userName, setUserName] = useState(user?.name || '')
@@ -45,9 +58,19 @@ export default function SettingsPage() {
 
   useEffect(() => {
     fetchProject(projectId).then(({ project, role: r }) => {
-      setPForm({ name: project.name, description: project.description || '', location: project.location || '', budget: project.budget || '', currency: project.currency || 'INR' })
+      setPForm({
+        name: project.name,
+        description: project.description || '',
+        location: project.location || '',
+        budget: project.budget || '',
+        currency: project.currency || 'INR',
+        gstin: project.gstin || '',
+        requireJoinApproval: Boolean(project.requireJoinApproval),
+      })
+      setCategoryBudgets(project.categoryBudgets || {})
       setInviteCode(project.inviteCode)
       setRole(r)
+      setJoinRequests(project.joinRequests || [])
       // Find this user's latest access request
       if (project.accessRequests && user) {
         const myReq = [...(project.accessRequests || [])]
@@ -61,10 +84,30 @@ export default function SettingsPage() {
   const handleSaveProject = async (e) => {
     e.preventDefault(); setSaving(true)
     try {
-      await updateProject(projectId, { ...pForm, budget: parseFloat(pForm.budget) || 0 })
+      await updateProject(projectId, { ...pForm, budget: parseFloat(pForm.budget) || 0, categoryBudgets })
       toast.success('Project updated')
     } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
     finally { setSaving(false) }
+  }
+
+  const handleReviewJoinRequest = async (reqId, status) => {
+    setReviewingJoinId(reqId)
+    try {
+      await projectsApi.reviewJoinRequest(projectId, reqId, status)
+      toast.success(status === 'approved' ? 'Join request approved!' : 'Join request rejected')
+      const { project } = await fetchProject(projectId)
+      setJoinRequests(project.joinRequests || [])
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed') }
+    finally { setReviewingJoinId(null) }
+  }
+
+  const loadAuditLog = async () => {
+    setLoadingAudit(true)
+    try {
+      const res = await projectsApi.auditLog(projectId)
+      setAuditLogs(res.data.logs)
+    } catch { toast.error('Failed to load audit log') }
+    finally { setLoadingAudit(false) }
   }
 
   const copyInvite = () => { navigator.clipboard.writeText(inviteCode); toast.success('Invite code copied!') }
@@ -216,6 +259,52 @@ export default function SettingsPage() {
                   <option value="EUR">EUR €</option>
                 </SelectField>
               </div>
+              <Input
+                label="GSTIN (optional)"
+                placeholder="22AAAAA0000A1Z5"
+                value={pForm.gstin}
+                onChange={e => setPForm(p => ({ ...p, gstin: e.target.value.toUpperCase() }))}
+                className="font-mono"
+              />
+              <p className="text-xs text-text-tertiary -mt-2">Included in CSV exports so accountants can file against it.</p>
+
+              <Separator />
+
+              <div>
+                <p className="text-sm font-semibold text-text-primary mb-1">Category budgets (optional)</p>
+                <p className="text-xs text-text-tertiary mb-3">Set a spending target per category to catch overruns early on the Dashboard.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {CATEGORIES.map(cat => (
+                    <div key={cat} className="space-y-1">
+                      <label className="text-xs font-medium text-text-secondary">{cat}</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="No target"
+                        value={categoryBudgets[cat] ?? ''}
+                        onChange={e => setCategoryBudgets(cb => ({ ...cb, [cat]: e.target.value === '' ? undefined : Number(e.target.value) }))}
+                        className="flex h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <Separator />
+
+              <label className="flex items-start gap-3 p-3 rounded-xl bg-surface-2 border border-white/5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pForm.requireJoinApproval}
+                  onChange={e => setPForm(p => ({ ...p, requireJoinApproval: e.target.checked }))}
+                  className="mt-0.5 h-4 w-4 rounded border-border text-accent focus:ring-accent accent-accent"
+                />
+                <span className="text-xs text-text-secondary">
+                  <strong className="text-white flex items-center gap-1.5 mb-0.5"><ShieldAlert size={13} className="text-accent" /> Require approval to join</strong>
+                  When on, sharing the invite code no longer grants instant access — anyone who uses it is queued below until you approve them.
+                </span>
+              </label>
+
               <div className="flex justify-end">
                 <Button type="submit" size="sm" loading={saving}>Save changes</Button>
               </div>
@@ -343,6 +432,54 @@ export default function SettingsPage() {
                 </Button>
               </form>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Owner/Admin: pending join requests (only relevant when requireJoinApproval is on) */}
+      {isOwnerOrAdmin && joinRequests.some(jr => jr.status === 'pending') && (
+        <Card className="border-accent/20">
+          <CardHeader>
+            <CardTitle className="text-[15px] flex items-center gap-2">
+              <UserPlus size={15} className="text-accent" />
+              Pending Join Requests
+            </CardTitle>
+            <CardDescription>These people used your invite code and are waiting for approval.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-0 divide-y divide-border">
+            {joinRequests.filter(jr => jr.status === 'pending').map(jr => {
+              const jrUser = jr.user
+              const jrInitials = jrUser?.name ? jrUser.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) : '?'
+              return (
+                <div key={jr._id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <Avatar className="h-9 w-9">
+                    <AvatarFallback className="bg-accent/15 text-accent text-xs font-semibold">{jrInitials}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-text-primary truncate">{jrUser?.name}</p>
+                    <p className="text-xs text-text-tertiary truncate">{jrUser?.email}</p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Button
+                      size="sm" variant="ghost"
+                      className="h-8 text-success hover:bg-success-light hover:text-success"
+                      disabled={reviewingJoinId === jr._id} loading={reviewingJoinId === jr._id}
+                      onClick={() => handleReviewJoinRequest(jr._id, 'approved')}
+                    >
+                      <CheckCircle size={14} className="mr-1" /> Approve
+                    </Button>
+                    <Button
+                      size="sm" variant="ghost"
+                      className="h-8 text-danger hover:bg-danger-light hover:text-danger"
+                      disabled={reviewingJoinId === jr._id}
+                      onClick={() => handleReviewJoinRequest(jr._id, 'rejected')}
+                    >
+                      <XCircle size={14} className="mr-1" /> Reject
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
           </CardContent>
         </Card>
       )}
@@ -510,6 +647,50 @@ export default function SettingsPage() {
                 <Trash2 size={14} className="mr-1.5" />
                 Archive Project
               </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Project audit log — who deleted/approved/rejected what, and when */}
+      {isOwnerOrAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-[15px] flex items-center gap-2">
+              <History size={15} className="text-accent" />
+              Project Audit Log
+            </CardTitle>
+            <CardDescription>A record of deletions, approvals, and archives for this project — useful when a payment is disputed.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {auditLogs === null ? (
+              <Button variant="outline" size="sm" onClick={loadAuditLog} loading={loadingAudit}>
+                Load audit log
+              </Button>
+            ) : auditLogs.length === 0 ? (
+              <p className="text-sm text-text-tertiary py-2">No recorded actions yet.</p>
+            ) : (
+              <div className="space-y-0 divide-y divide-border max-h-[320px] overflow-y-auto">
+                {auditLogs.map(log => (
+                  <div key={log._id} className="py-2.5 first:pt-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-text-primary">{log.userEmail}</span>
+                      <Badge variant={log.action.includes('delete') ? 'danger' : log.action.includes('reject') ? 'danger' : log.action.includes('approve') ? 'success' : 'secondary'}>
+                        {log.action}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-text-tertiary mt-0.5">
+                      <span className="flex items-center gap-1">
+                        <ReceiptIcon size={11} />
+                        {log.meta?.amount ? `${formatCurrency(log.meta.amount)} · ` : ''}
+                        {log.meta?.category ? `${log.meta.category} · ` : ''}
+                        {log.meta?.personName || log.meta?.title || ''}
+                      </span>
+                      <span>{formatDate(log.createdAt)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>

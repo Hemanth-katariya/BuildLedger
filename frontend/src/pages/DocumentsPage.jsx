@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useProjects } from '@/context/ProjectContext'
 import {
   Button, Input, Textarea, SelectField, Card, CardContent,
@@ -17,12 +17,13 @@ const CAT_ICONS = { 'Floor Plan':'📐', Estimate:'📊', Contract:'📄', Recei
 
 export default function DocumentsPage() {
   const { projectId } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { currentProject } = useProjects()
   const isViewer = currentProject?.memberRole === 'viewer'
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
   const [catFilter, setCatFilter] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(searchParams.get('search') || '')
   const [showUpload, setShowUpload] = useState(false)
   const [form, setForm] = useState({ title: '', description: '', category: 'Floor Plan', tags: '' })
   const [file, setFile] = useState(null)
@@ -34,18 +35,27 @@ export default function DocumentsPage() {
     try {
       const params = { projectId }
       if (catFilter) params.category = catFilter
+      if (search) params.search = search
       const res = await documentsApi.list(params)
       setDocs(res.data.documents)
-    } catch { 
-      toast.error('Failed to load documents') 
-    } finally { 
-      setLoading(false) 
+    } catch {
+      toast.error('Failed to load documents')
+    } finally {
+      setLoading(false)
     }
   }
 
-  useEffect(() => { 
-    fetchDocs() 
-  }, [projectId, catFilter])
+  useEffect(() => {
+    const timer = setTimeout(fetchDocs, search ? 300 : 0)
+    return () => clearTimeout(timer)
+  }, [projectId, catFilter, search]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the URL in sync so a header-search deep link (?search=...) stays shareable.
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (search) next.set('search', search); else next.delete('search')
+    setSearchParams(next, { replace: true })
+  }, [search]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleUpload = async (e) => {
     e.preventDefault()

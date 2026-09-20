@@ -60,10 +60,13 @@ export const authApi = {
   forgotPassword: (email)          => api.post('/api/v1/auth/forgot-password', { email }, { timeout: 60000 }),
   resetPassword:  (token, password)=> api.post(`/api/v1/auth/reset-password/${token}`, { password }),
   refreshToken:   ()               => api.post('/api/v1/auth/refresh-token'),
+  googleStatus:   ()               => api.get('/api/v1/auth/google/status'),
+  google:         (credential)     => api.post('/api/v1/auth/google', { credential }),
 }
 
 export const projectsApi = {
   list:                (params)              => api.get('/api/v1/projects', { params }),
+  summary:             ()                    => api.get('/api/v1/projects/summary'),
   get:                 (id)                  => api.get(`/api/v1/projects/${id}`),
   create:              (data)                => api.post('/api/v1/projects', data),
   update:              (id, data)            => api.patch(`/api/v1/projects/${id}`, data),
@@ -75,6 +78,8 @@ export const projectsApi = {
   requestAccess:       (id, message)         => api.post(`/api/v1/projects/${id}/request-access`, { message }),
   reviewAccessRequest: (pid, reqId, status)  => api.patch(`/api/v1/projects/${pid}/access-requests/${reqId}`, { status }),
   updateMemberRole:    (pid, uid, role)      => api.patch(`/api/v1/projects/${pid}/members/${uid}/role`, { role }),
+  reviewJoinRequest:   (pid, reqId, status)  => api.patch(`/api/v1/projects/${pid}/join-requests/${reqId}`, { status }),
+  auditLog:            (pid, params)         => api.get(`/api/v1/projects/${pid}/audit-log`, { params }),
 }
 
 
@@ -96,7 +101,21 @@ export const documentsApi = {
 }
 
 export const vendorsApi = {
-  list: (projectId) => api.get('/api/v1/vendors', { params: { projectId } }),
+  list:        (projectId)   => api.get('/api/v1/vendors', { params: { projectId } }),
+  saveProfile: (projectId, data) => api.post(`/api/v1/vendors?projectId=${projectId}`, { ...data, projectId }),
+}
+
+export const notificationsApi = {
+  list:       (params) => api.get('/api/v1/notifications', { params }),
+  markRead:   (id)      => api.patch(`/api/v1/notifications/${id}/read`),
+  markAllRead:()        => api.patch('/api/v1/notifications/read-all'),
+}
+
+export const recurringApi = {
+  list:   (projectId)      => api.get('/api/v1/recurring-expenses', { params: { projectId } }),
+  create: (projectId, data)=> api.post(`/api/v1/recurring-expenses?projectId=${projectId}`, { ...data, projectId }),
+  toggle: (id, active)     => api.patch(`/api/v1/recurring-expenses/${id}`, { active }),
+  delete: (id)             => api.delete(`/api/v1/recurring-expenses/${id}`),
 }
 
 

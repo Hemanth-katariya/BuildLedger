@@ -9,8 +9,9 @@ import {
   Avatar, AvatarFallback,
   Progress,
 } from '@/components/ui'
-import { Plus, LogIn, HardHat, Users, LogOut, FolderPlus, MapPin, User, ArchiveRestore, Archive } from 'lucide-react'
+import { Plus, LogIn, HardHat, Users, LogOut, FolderPlus, MapPin, User, ArchiveRestore, Archive, Wallet, TrendingUp, Calendar } from 'lucide-react'
 import { formatCurrency } from '@/utils/helpers'
+import { projectsApi } from '@/utils/api'
 import toast from 'react-hot-toast'
 import Sidebar from '@/components/layout/Sidebar'
 import SignOutConfirmModal from '@/components/auth/SignOutConfirmModal'
@@ -27,10 +28,16 @@ export default function ProjectsPage() {
   const [confirmSignOut, setConfirmSignOut] = useState(false)
   const [viewArchived, setViewArchived] = useState(false)
   const [unarchivingId, setUnarchivingId] = useState(null)
+  const [summary, setSummary] = useState(null)
 
   useEffect(() => {
     fetchProjects(viewArchived ? { archivedOnly: 'true' } : undefined)
   }, [viewArchived, fetchProjects])
+
+  // Cross-project rollup — useful once someone is juggling more than one site.
+  useEffect(() => {
+    projectsApi.summary().then(res => setSummary(res.data.summary)).catch(() => {})
+  }, [])
 
   const handleCreate = async (e) => {
     e.preventDefault(); setSaving(true)
@@ -48,11 +55,15 @@ export default function ProjectsPage() {
   const handleJoin = async (e) => {
     e.preventDefault(); setSaving(true)
     try {
-      const p = await joinProject(inviteCode.trim())
+      const result = await joinProject(inviteCode.trim())
       setShowJoin(false); setInviteCode('')
-      toast.success(`Joined "${p.name}"!`)
-      setCurrentProject(p)
-      navigate(`/projects/${p._id}/dashboard`)
+      if (result.pending) {
+        toast.success(result.message || 'Your request to join was sent for approval.')
+        return
+      }
+      toast.success(`Joined "${result.project.name}"!`)
+      setCurrentProject(result.project)
+      navigate(`/projects/${result.project._id}/dashboard`)
     } catch (err) { toast.error(err.response?.data?.message || 'Invalid invite code') }
     finally { setSaving(false) }
   }
@@ -93,6 +104,26 @@ export default function ProjectsPage() {
 
       {/* Main content */}
       <div className="max-w-5xl mx-auto px-6 py-10">
+        {/* Cross-project rollup — only worth showing once there's more than one active project */}
+        {!viewArchived && summary && summary.projectCount > 1 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+            {[
+              { label: 'Active projects', value: summary.projectCount, icon: FolderPlus },
+              { label: 'Total budget', value: formatCurrency(summary.totalBudget), icon: Wallet },
+              { label: 'Total spent', value: formatCurrency(summary.totalSpent), icon: TrendingUp },
+              { label: 'Spent this month', value: formatCurrency(summary.spentThisMonth), icon: Calendar },
+            ].map(({ label, value, icon: Icon }) => (
+              <div key={label} className="bg-surface border border-border rounded-xl p-4">
+                <div className="flex items-center gap-2 text-text-tertiary mb-1.5">
+                  <Icon size={13} />
+                  <span className="text-[11px] uppercase tracking-wider font-semibold">{label}</span>
+                </div>
+                <p className="text-lg font-bold text-text-primary">{value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">

@@ -166,3 +166,85 @@ exports.sendMemberJoinedEmail = async ({ ownerEmail, ownerName, joinerName, join
     return { sent: false, error: err.message }
   }
 }
+
+/**
+ * Notifies an owner/admin that a member-submitted expense needs their review.
+ * Fire-and-forget by design — the in-app Notification record is the source of
+ * truth; this email just makes sure it isn't missed between site visits.
+ */
+exports.sendExpensePendingEmail = async ({ toEmail, toName, submitterName, projectName, amount, category }) => {
+  const transport = getTransporter()
+  if (!transport) return { sent: false, skipped: true }
+
+  const formattedAmount = `₹${Number(amount).toLocaleString('en-IN')}`
+  try {
+    const fromAddress = process.env.EMAIL_FROM || `BuildLedger <${process.env.EMAIL_USER}>`
+    const info = await transport.sendMail({
+      from: fromAddress,
+      to: toEmail,
+      subject: `BuildLedger — Expense awaiting your approval in "${projectName}"`,
+      text: `Hi ${toName},\n\n${submitterName} submitted a ${formattedAmount} expense (${category}) in "${projectName}" that needs your review.\n\nOpen BuildLedger to approve or reject it.\n\n— BuildLedger`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 32px; background: #0f172a; border-radius: 12px; color: #f8fafc; border: 1px solid #1e293b;">
+          <h2 style="color: #f8fafc; font-size: 20px; margin-top: 0; margin-bottom: 4px;">Expense awaiting review</h2>
+          <p style="color: #64748b; font-size: 13px; margin-top: 0; margin-bottom: 24px;">Project: <strong style="color:#f59e0b;">${projectName}</strong></p>
+          <div style="background: #1e293b; border-radius: 8px; padding: 16px 20px; margin-bottom: 24px;">
+            <p style="margin: 0 0 6px 0; font-size: 18px; font-weight: 700; color: #f59e0b;">${formattedAmount}</p>
+            <p style="margin: 0 0 6px 0; font-size: 13px; color: #94a3b8;">${category} · submitted by ${submitterName}</p>
+          </div>
+          <p style="color: #94a3b8; font-size: 13px; line-height: 1.6; margin-bottom: 0;">
+            Log in to BuildLedger to approve or reject this expense.
+          </p>
+          <hr style="border: none; border-top: 1px solid #1e293b; margin: 24px 0;" />
+          <p style="color: #475569; font-size: 12px; margin: 0;">— BuildLedger</p>
+        </div>
+      `,
+    })
+    logger.info({ to: toEmail, messageId: info.messageId }, 'Expense-pending notification sent')
+    return { sent: true, messageId: info.messageId }
+  } catch (err) {
+    transporter = null
+    logger.error({ err: err.message, to: toEmail }, 'Failed to send expense-pending email')
+    return { sent: false, error: err.message }
+  }
+}
+
+/**
+ * Notifies the person who submitted an expense that it was approved/rejected.
+ */
+exports.sendExpenseReviewedEmail = async ({ toEmail, toName, amount, category, approvalStatus, rejectionReason }) => {
+  const transport = getTransporter()
+  if (!transport) return { sent: false, skipped: true }
+
+  const formattedAmount = `₹${Number(amount).toLocaleString('en-IN')}`
+  const isApproved = approvalStatus === 'approved'
+  try {
+    const fromAddress = process.env.EMAIL_FROM || `BuildLedger <${process.env.EMAIL_USER}>`
+    const info = await transport.sendMail({
+      from: fromAddress,
+      to: toEmail,
+      subject: `BuildLedger — Your expense was ${approvalStatus}`,
+      text: `Hi ${toName},\n\nYour ${formattedAmount} expense (${category}) was ${approvalStatus}.${!isApproved && rejectionReason ? `\n\nReason: ${rejectionReason}` : ''}\n\n— BuildLedger`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 32px; background: #0f172a; border-radius: 12px; color: #f8fafc; border: 1px solid #1e293b;">
+          <h2 style="color: ${isApproved ? '#34d399' : '#f87171'}; font-size: 20px; margin-top: 0; margin-bottom: 12px;">
+            Expense ${approvalStatus}
+          </h2>
+          <div style="background: #1e293b; border-radius: 8px; padding: 16px 20px; margin-bottom: 20px;">
+            <p style="margin: 0 0 6px 0; font-size: 18px; font-weight: 700; color: #f8fafc;">${formattedAmount}</p>
+            <p style="margin: 0; font-size: 13px; color: #94a3b8;">${category}</p>
+          </div>
+          ${!isApproved && rejectionReason ? `<p style="color: #94a3b8; font-size: 13px; line-height: 1.6;"><strong style="color:#f8fafc;">Reason:</strong> ${rejectionReason}</p>` : ''}
+          <hr style="border: none; border-top: 1px solid #1e293b; margin: 24px 0;" />
+          <p style="color: #475569; font-size: 12px; margin: 0;">— BuildLedger</p>
+        </div>
+      `,
+    })
+    logger.info({ to: toEmail, messageId: info.messageId }, 'Expense-reviewed notification sent')
+    return { sent: true, messageId: info.messageId }
+  } catch (err) {
+    transporter = null
+    logger.error({ err: err.message, to: toEmail }, 'Failed to send expense-reviewed email')
+    return { sent: false, error: err.message }
+  }
+}

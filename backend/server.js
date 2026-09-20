@@ -13,14 +13,17 @@ const pinoHttp   = require('pino-http')
 const logger     = require('./utils/logger')
 const { globalErrorHandler, AppError } = require('./middleware/errorHandler')
 
-const authRoutes     = require('./routes/auth')
-const projectRoutes  = require('./routes/projects')
-const expenseRoutes  = require('./routes/expenses')
-const documentRoutes = require('./routes/documents')
-const vendorRoutes   = require('./routes/vendors')
-const adminRoutes    = require('./routes/admin')
-const inboundRoutes  = require('./routes/inbound') // ✅ NEW
+const authRoutes         = require('./routes/auth')
+const projectRoutes      = require('./routes/projects')
+const expenseRoutes      = require('./routes/expenses')
+const documentRoutes     = require('./routes/documents')
+const vendorRoutes       = require('./routes/vendors')
+const adminRoutes        = require('./routes/admin')
+const inboundRoutes      = require('./routes/inbound') // ✅ NEW
+const notificationRoutes = require('./routes/notifications')
+const recurringRoutes    = require('./routes/recurring')
 const botShield      = require('./middleware/botShield')
+const { startRecurringExpenseJob } = require('./utils/recurringJob')
 
 const app = express()
 
@@ -94,6 +97,8 @@ app.use('/api/v1/documents', documentRoutes)
 app.use('/api/v1/vendors',   vendorRoutes)
 app.use('/api/v1/admin',     adminRoutes)
 app.use('/api/v1/inbound',   inboundRoutes)                              // ✅ NEW
+app.use('/api/v1/notifications',     notificationRoutes)
+app.use('/api/v1/recurring-expenses', recurringRoutes)
 
 // ── Health check ──────────────────────────────────────────────────────────────
 // app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
@@ -118,6 +123,8 @@ const startServer = async () => {
 
     // Best-effort: verify SMTP credentials early so bad config is obvious in logs
     verifySmtpConnection().catch(() => { /* already logged inside */ })
+
+    startRecurringExpenseJob()
 
     app.listen(PORT, () => logger.info(`Server on port ${PORT}`))
   } catch (err) {

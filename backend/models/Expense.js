@@ -12,6 +12,7 @@ const expenseSchema = new mongoose.Schema({
   },
   date: { type: Date, required: true },
   notes: { type: String, trim: true, maxlength: 1000 },
+  invoiceNumber: { type: String, trim: true, maxlength: 100 },
   receipt: {
     url: String,
     publicId: String,

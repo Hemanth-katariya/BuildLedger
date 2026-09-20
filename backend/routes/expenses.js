@@ -7,6 +7,8 @@ const { catchAsync, AppError }   = require('../middleware/errorHandler')
 const { uploadReceipt, deleteFile } = require('../utils/cloudinary')
 const { validate, createExpenseSchema, updateExpenseSchema } = require('../validators')
 const { GoogleGenerativeAI } = require('@google/generative-ai')
+const { notifyMany, notify } = require('../utils/notify')
+const { sendExpensePendingEmail, sendExpenseReviewedEmail } = require('../utils/mailer')
 const fs = require('fs')
 
 // Ensure GEMINI_API_KEY is available
@@ -80,7 +82,7 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
   if (req.memberRole === 'viewer') {
     throw new AppError('Viewers cannot add expenses. Request edit access first.', 403)
   }
-  const { personName, amount, category, date, notes, paymentMode, tags } = req.body
+  const { personName, amount, category, date, notes, invoiceNumber, paymentMode, tags } = req.body
 
   if (!personName || !amount || !category || !date) {
     throw new AppError('personName, amount, category, and date are required', 400)
@@ -96,6 +98,7 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
     throw new AppError('Invalid date format', 400)
   }
 
+  const isPending = req.memberRole === 'member'
   const expenseData = {
     project: req.project._id,
     addedBy: req.user._id,
@@ -104,9 +107,10 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
     category,
     date: parsedDate,
     notes,
+    invoiceNumber,
     paymentMode,
     tags: parseTags(tags),
-    approvalStatus: req.memberRole === 'member' ? 'pending' : 'approved',
+    approvalStatus: isPending ? 'pending' : 'approved',
   }
 
   if (req.file) {
@@ -119,6 +123,33 @@ router.post('/', protect, projectMember(), uploadReceipt.single('receipt'), catc
 
   const expense = await Expense.create(expenseData)
   await expense.populate('addedBy', 'name email')
+
+  if (isPending) {
+    await req.project.populate('members.user', 'name email')
+    const reviewers = req.project.members.filter((m) => ['owner', 'admin'].includes(m.role))
+    const reviewerIds = reviewers.map((m) => (m.user._id || m.user).toString())
+
+    notifyMany(reviewerIds, {
+      project: req.project._id,
+      type: 'expense.pending',
+      message: `${req.user.name} submitted ₹${parsedAmount.toLocaleString('en-IN')} (${category}) for review`,
+      link: `/projects/${req.project._id}/expenses`,
+    })
+
+    reviewers.forEach((m) => {
+      if (m.user?.email) {
+        sendExpensePendingEmail({
+          toEmail: m.user.email,
+          toName: m.user.name,
+          submitterName: req.user.name,
+          projectName: req.project.name,
+          amount: parsedAmount,
+          category,
+        }).catch(() => {})
+      }
+    })
+  }
+
   res.status(201).json({ status: 'success', expense })
 }))
 
@@ -211,7 +242,7 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
     throw new AppError('Approved expenses can only be changed by an owner or admin', 403)
   }
 
-  const { personName, amount, category, date, notes, paymentMode, tags } = req.body
+  const { personName, amount, category, date, notes, invoiceNumber, paymentMode, tags } = req.body
   if (personName) expense.personName = personName
   if (amount !== undefined) {
     const parsed = parseFloat(amount)
@@ -225,6 +256,7 @@ router.patch('/:id', protect, uploadReceipt.single('receipt'), catchAsync(async 
     expense.date = parsedDate
   }
   if (notes !== undefined) expense.notes = notes
+  if (invoiceNumber !== undefined) expense.invoiceNumber = invoiceNumber
   if (paymentMode)        expense.paymentMode = paymentMode
   if (tags !== undefined) expense.tags        = parseTags(tags)
 
@@ -267,11 +299,34 @@ router.patch('/:id/approval', protect, catchAsync(async (req, res) => {
   expense.reviewedAt = new Date()
   expense.rejectionReason = approvalStatus === 'rejected' ? rejectionReason.trim() : undefined
   await expense.save()
+  await expense.populate('addedBy', 'name email')
 
   await AuditLog.create({
     user: req.user._id, userEmail: req.user.email, action: `expense.${approvalStatus}`,
     resource: 'expense', resourceId: expense._id, projectId: expense.project, ip: req.ip,
   })
+
+  notify({
+    user: expense.addedBy._id,
+    project: expense.project,
+    type: approvalStatus === 'approved' ? 'expense.approved' : 'expense.rejected',
+    message: approvalStatus === 'approved'
+      ? `Your ₹${expense.amount.toLocaleString('en-IN')} expense (${expense.category}) was approved`
+      : `Your ₹${expense.amount.toLocaleString('en-IN')} expense (${expense.category}) was rejected: ${expense.rejectionReason}`,
+    link: `/projects/${expense.project}/expenses`,
+  })
+
+  if (expense.addedBy?.email) {
+    sendExpenseReviewedEmail({
+      toEmail: expense.addedBy.email,
+      toName: expense.addedBy.name,
+      amount: expense.amount,
+      category: expense.category,
+      approvalStatus,
+      rejectionReason: expense.rejectionReason,
+    }).catch(() => {})
+  }
+
   res.json({ status: 'success', expense })
 }))
 
@@ -354,18 +409,33 @@ router.get('/export/:projectId', protect, projectMember(), catchAsync(async (req
     .sort({ createdAt: -1 })
     .lean()
 
-  const headers = ['Date', 'Person/Vendor', 'Category', 'Amount', 'Payment Mode', 'Added By', 'Notes']
+  const totalAmount = expenses.reduce((s, e) => s + e.amount, 0)
+
+  // A CA-ready file needs the payer's GSTIN and per-line invoice numbers, not
+  // just a bare ledger — this metadata block plus the Invoice Number column
+  // is what turns "a CSV" into something an accountant can actually file with.
+  const metaLines = [
+    `Project,${sanitizeCsvCell(req.project.name)}`,
+    `GSTIN,${sanitizeCsvCell(req.project.gstin || 'Not set')}`,
+    `Currency,${sanitizeCsvCell(req.project.currency)}`,
+    `Total Amount,${sanitizeCsvCell(totalAmount)}`,
+    `Exported On,${sanitizeCsvCell(new Date().toLocaleString('en-IN'))}`,
+    '',
+  ]
+
+  const headers = ['Date', 'Person/Vendor', 'Category', 'Amount', 'Payment Mode', 'Invoice Number', 'Added By', 'Notes']
   const rows = expenses.map(e => [
     sanitizeCsvCell(new Date(e.date).toLocaleDateString('en-IN')),
     sanitizeCsvCell(e.personName),
     sanitizeCsvCell(e.category),
     sanitizeCsvCell(e.amount),
     sanitizeCsvCell(e.paymentMode),
+    sanitizeCsvCell(e.invoiceNumber || ''),
     sanitizeCsvCell(e.addedBy?.name || ''),
     sanitizeCsvCell(e.notes || ''),
   ])
 
-  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+  const csv = [...metaLines, headers.join(','), ...rows.map(r => r.join(','))].join('\n')
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader('Content-Disposition', `attachment; filename="${req.project.name}-expenses.csv"`)
   res.send(csv)
