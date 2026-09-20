@@ -14,7 +14,7 @@ import toast from 'react-hot-toast'
 export default function SettingsPage() {
   const { projectId } = useParams()
   const { currentProject, fetchProject, updateProject } = useProjects()
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const navigate = useNavigate()
 
   const [pForm, setPForm] = useState({ name: '', description: '', location: '', budget: '', currency: 'INR' })
@@ -141,7 +141,8 @@ export default function SettingsPage() {
     if (!userName.trim()) return toast.error('Full name is required')
     setSavingName(true)
     try {
-      await authApi.updateProfile({ name: userName.trim() })
+      const res = await authApi.updateMe({ name: userName.trim() })
+      updateUser(res.data.user)
       toast.success('Profile name updated successfully')
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update profile')
