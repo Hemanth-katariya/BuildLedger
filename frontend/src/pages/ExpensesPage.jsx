@@ -7,7 +7,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui'
-import { formatCurrency, formatDate, formatDateInput, CATEGORIES, PAYMENT_MODES } from '@/utils/helpers'
+import { formatCurrency, formatDate, formatDateInput, formatRecordedAt, formatDateTime, CATEGORIES, PAYMENT_MODES } from '@/utils/helpers'
 import { Plus, Search, Download, Pencil, Trash2, ExternalLink, X, Receipt, Sparkles, Eye, Repeat, WifiOff } from 'lucide-react'
 import { expensesApi, recurringApi, vendorsApi } from '@/utils/api'
 import { queueExpense, isNetworkError, pendingCount } from '@/utils/offlineQueue'
@@ -435,7 +435,7 @@ export default function ExpensesPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-surface-2/50">
-                <TableHead className="w-[100px]">Date</TableHead>
+                <TableHead className="w-[130px]">Date</TableHead>
                 <TableHead>Vendor / Person</TableHead>
                 <TableHead className="w-[110px]">Category</TableHead>
                 <TableHead className="w-[90px]">Status</TableHead>
@@ -448,7 +448,19 @@ export default function ExpensesPage() {
             <TableBody>
               {expenses.map(e => (
                 <TableRow key={e._id}>
-                  <TableCell className="text-text-secondary text-[13px]">{formatDate(e.date)}</TableCell>
+                  <TableCell className="py-2.5">
+                    <p className="text-[13px] font-medium text-text-primary whitespace-nowrap">
+                      {formatDate(e.date)}
+                    </p>
+                    {e.createdAt && (
+                      <p
+                        className="text-[10.5px] text-text-tertiary whitespace-nowrap mt-0.5"
+                        title={`Recorded: ${formatDateTime(e.createdAt)}`}
+                      >
+                        Recorded: {formatRecordedAt(e.createdAt)}
+                      </p>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <p className="text-sm font-medium text-text-primary">{e.personName}</p>
                     {(e.notes || e.invoiceNumber) && (
@@ -547,7 +559,12 @@ export default function ExpensesPage() {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <div className="flex items-center justify-between">
-              <DialogTitle>{editing ? 'Edit expense' : 'Add expense'}</DialogTitle>
+              <div>
+                <DialogTitle>{editing ? 'Edit expense' : 'Add expense'}</DialogTitle>
+                {editing?.createdAt && (
+                  <p className="text-xs text-text-tertiary mt-0.5">Recorded on {formatDateTime(editing.createdAt)}</p>
+                )}
+              </div>
               {!editing && (
                 <div>
                   <input type="file" accept="image/*,.pdf" className="hidden" ref={fileInputRef} onChange={handleScanReceipt} />
@@ -578,7 +595,7 @@ export default function ExpensesPage() {
               <SelectField label="Payment mode" value={form.paymentMode} onChange={e => setForm(p => ({ ...p, paymentMode: e.target.value }))}>
                 {PAYMENT_MODES.map(m => <option key={m}>{m}</option>)}
               </SelectField>
-              <Input label="Date *" type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} required />
+              <Input label="Expense date *" type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Invoice / bill number (optional)" placeholder="INV-1042" value={form.invoiceNumber}
