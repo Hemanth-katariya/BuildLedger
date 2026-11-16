@@ -11,6 +11,22 @@ export const formatDateInput = (date) => {
   return new Date(date).toISOString().split('T')[0]
 }
 
+export const formatDateTime = (date) => {
+  if (!date) return ''
+  const d = new Date(date)
+  const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+  const timeStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+  return `${dateStr}, ${timeStr}`
+}
+
+export const formatRecordedAt = (date) => {
+  if (!date) return ''
+  const d = new Date(date)
+  const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+  const timeStr = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()
+  return `${dateStr}, ${timeStr}`
+}
+
 export const CATEGORIES = ['Labor', 'Materials', 'Equipment', 'Transport', 'Permits', 'Miscellaneous']
 export const PAYMENT_MODES = ['Cash', 'UPI', 'Bank Transfer', 'Cheque', 'Other']
 export const DOC_CATEGORIES = ['Floor Plan', 'Estimate', 'Contract', 'Receipt', 'Permit', 'Photo', 'Suggestion', 'Other']
