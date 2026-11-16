@@ -60,8 +60,14 @@ export const flushQueue = async ({ onSuccess } = {}) => {
 
   const remaining = []
   let synced = 0
+  let hitRateLimit = false
 
   for (const item of queue) {
+    if (hitRateLimit) {
+      remaining.push(item)
+      continue
+    }
+
     try {
       const fd = new FormData()
       fd.append('projectId', item.projectId)
@@ -70,7 +76,11 @@ export const flushQueue = async ({ onSuccess } = {}) => {
       synced += 1
       onSuccess?.(item)
     } catch (err) {
-      if (isNetworkError(err)) {
+      if (err.response?.status === 429) {
+        // Rate limited — preserve this item and remaining queue to retry later
+        hitRateLimit = true
+        remaining.push(item)
+      } else if (isNetworkError(err)) {
         remaining.push(item) // still offline — keep for next attempt
       }
       // else: server rejected it outright (e.g. bad data) — drop it, nothing more to retry
