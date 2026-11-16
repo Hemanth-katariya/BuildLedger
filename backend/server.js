@@ -27,6 +27,11 @@ const { startRecurringExpenseJob } = require('./utils/recurringJob')
 
 const app = express()
 
+// ── Trust Proxy ───────────────────────────────────────────────────────────────
+// Required behind reverse proxies (Render, Vercel, Railway, Cloudflare, etc.)
+// so Express and express-rate-limit read the client's real IP from X-Forwarded-For
+app.set('trust proxy', 1)
+
 // ── Security headers ──────────────────────────────────────────────────────────
 app.get('/health', (req, res) => res.json({ status: 'ok', env: process.env.NODE_ENV }))
 
@@ -67,24 +72,64 @@ app.use(pinoHttp({ logger, autoLogging: process.env.NODE_ENV !== 'test' }))
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 const isProd = process.env.NODE_ENV === 'production'
+
+// Key generator: If request has an Authorization Bearer token, rate-limit per user token.
+// If unauthenticated, fallback to client IP.
+// This prevents multiple users on the same Wi-Fi / IP (e.g. at a job site) from sharing the same quota.
+const getRateLimitKey = (req) => {
+  const authHeader = req.headers.authorization
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7)
+  }
+  return req.ip
+}
+
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: isProd ? 1000 : 5000,
-  standardHeaders: true, legacyHeaders: false,
+  windowMs: 15 * 60 * 1000,
+  max: isProd ? 3000 : 10000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  keyGenerator: getRateLimitKey,
+  // Do not count background notification polling against normal user action quota
+  skip: (req) => {
+    return req.baseUrl === '/api/v1/notifications' ||
+           req.path?.startsWith('/notifications') ||
+           req.originalUrl?.includes('/api/v1/notifications')
+  },
   message: { status: 'error', message: 'Too many requests, please try again later.' },
 })
+
+const notifLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isProd ? 1500 : 5000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  keyGenerator: getRateLimitKey,
+  message: { status: 'error', message: 'Too many notification requests.' },
+})
+
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, max: isProd ? 100 : 5000,
-  standardHeaders: true, legacyHeaders: false,
+  windowMs: 15 * 60 * 1000,
+  max: isProd ? 100 : 5000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
   message: { status: 'error', message: 'Too many auth attempts, please try again later.' },
 })
 // ✅ NEW — stricter limit just for password reset emails (5 per hour in prod, 100 in dev)
 const resetLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, max: isProd ? 5 : 100,
-  standardHeaders: true, legacyHeaders: false,
+  windowMs: 60 * 60 * 1000,
+  max: isProd ? 5 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
   message: { status: 'error', message: 'Too many reset requests. Try again in 1 hour.' },
 })
 
 app.use('/api/v1', limiter)
+app.use('/api/v1/notifications', notifLimiter)
 app.use('/api/v1/auth/login', authLimiter, botShield)
 app.use('/api/v1/auth/register', authLimiter, botShield)
 app.use('/api/v1/auth/forgot-password', resetLimiter)                  // ✅ NEW

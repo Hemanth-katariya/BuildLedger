@@ -208,10 +208,12 @@ describe('GET /api/v1/expenses/analytics/:projectId', () => {
 describe('expense approvals and record ownership', () => {
   it('keeps a member expense out of official project totals until it is approved', async () => {
     const { token: owner } = await createUser({ email: 'owner@example.com' })
-    const { token: member } = await createUser({ email: 'member@example.com', name: 'Member' })
+    const { user: memberUser, token: member } = await createUser({ email: 'member@example.com', name: 'Member' })
     const project = await createProject(owner)
     await request(app).post('/api/v1/projects/join').set('Authorization', `Bearer ${member}`)
       .send({ inviteCode: project.inviteCode })
+    await request(app).patch(`/api/v1/projects/${project._id}/members/${memberUser._id}/role`)
+      .set('Authorization', `Bearer ${owner}`).send({ role: 'member' })
 
     const created = await request(app).post('/api/v1/expenses').set('Authorization', `Bearer ${member}`)
       .send({ projectId: project._id, personName: 'Pending supplier', amount: 1000, category: 'Materials', date: '2024-01-01' })
@@ -231,12 +233,14 @@ describe('expense approvals and record ownership', () => {
 
   it('prevents a member from editing another member’s expense', async () => {
     const { token: owner } = await createUser({ email: 'owner@example.com' })
-    const { token: memberA } = await createUser({ email: 'a@example.com', name: 'A' })
-    const { token: memberB } = await createUser({ email: 'b@example.com', name: 'B' })
+    const { user: userA, token: memberA } = await createUser({ email: 'a@example.com', name: 'A' })
+    const { user: userB, token: memberB } = await createUser({ email: 'b@example.com', name: 'B' })
     const project = await createProject(owner)
-    for (const token of [memberA, memberB]) {
+    for (const { u, token } of [{ u: userA, token: memberA }, { u: userB, token: memberB }]) {
       await request(app).post('/api/v1/projects/join').set('Authorization', `Bearer ${token}`)
         .send({ inviteCode: project.inviteCode })
+      await request(app).patch(`/api/v1/projects/${project._id}/members/${u._id}/role`)
+        .set('Authorization', `Bearer ${owner}`).send({ role: 'member' })
     }
     const expense = await createExpense(memberA, project._id)
     const result = await request(app).patch(`/api/v1/expenses/${expense._id}`)
