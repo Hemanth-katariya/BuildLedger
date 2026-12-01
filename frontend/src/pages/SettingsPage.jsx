@@ -349,6 +349,16 @@ export default function SettingsPage() {
             const initials = m.user?.name
               ? m.user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
               : '?'
+            const canEditRole =
+              !!m.user?._id &&
+              m.role !== 'owner' &&
+              m.user._id !== user?._id &&
+              (role === 'owner' || m.role !== 'admin')
+            const canRemoveMember =
+              role === 'owner' &&
+              !!m.user?._id &&
+              m.role !== 'owner' &&
+              m.user._id !== user?._id
             return (
               <div key={m._id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                 <Avatar className="h-9 w-9">
